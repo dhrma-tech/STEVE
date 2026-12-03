@@ -1,0 +1,222 @@
+# STEVE — Status
+
+> Audit: 2026-12-03 (Phase A, Step 1). This file is the honest state of the repo. It is updated at the end of Phase A
+> and again at the end of Phase B. Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
+> describe earlier work and are kept in `docs/archive/` for history only.
+
+Legend for status: **Complete** (runs end to end, tested) · **Partial** (works, with a named gap) · **Stub** (returns
+fixed/fabricated data) · **Missing** · **Broken**.
+
+---
+
+## A. Architecture map
+
+### A.1 Layout
+
+Single Next.js 16 app (App Router, Turbopack), TypeScript 6, pnpm. Not a monorepo.
+
+| Path | What it is |
+|---|---|
+| `src/app/api/**` | 140 route handlers (REST + SSE). `orgs/[orgId]/**` is the tenant-scoped API; `v1/**` is the public API (API keys); `hooks/[token]` inbound webhooks; `internal/worker/tick` serverless worker. |
+| `src/app/(marketing)`, `(auth)`, `org/[orgId]`, `approve`, `status`, `questions`, `test` | Legacy UI pages (to be deleted in Phase B). |
+| `src/components/**` | Legacy UI components (~22k lines with pages). |
+| `src/lib/agents/**` | The agent engine: run service, step machine, queue, worker, tools, policy, plans (Chief of Staff), evals. |
+| `src/lib/ai/**` | Model tiers and routing (Anthropic first-class, OpenAI pinnable, Ollama local opt-in). |
+| `src/lib/<domain>/data.ts` | Domain services used by routes (tasks, chat, files, departments, roadmap, settings, integrations, billing, mission, canvas). |
+| `src/lib/security/**` | Vault (envelope AES-256-GCM), rate limits (Postgres windows), audit, retention, PII redaction. |
+| `src/lib/automations/**` | Schedules (cron), triggers (signed inbound hooks), outbound channels (Slack/webhook), public API keys. |
+| `src/lib/memory`, `src/lib/knowledge` | Org memory with scopes + revisions; Postgres full-text knowledge search. |
+| `src/data/**` | Static catalogs (departments, roadmap, tasks, agents, pricing, marketing copy). **Mixed:** backend code imports 5 of these files, so they must move before the UI is deleted. |
+| `src/worker/index.ts` | Standalone worker entry (`pnpm worker`). |
+| `src/instrumentation.ts` | Starts an inline worker inside the Next server (`AGENT_WORKER=inline`, default). |
+| `prisma/` | Schema (40 models), 7 migrations (Postgres baseline 2026-10-01 onward), seed, SQLite importer. |
+| `tests/` | Vitest global setup: one embedded Postgres per test run, one cloned database per test file. |
+| `scripts/` | Local Postgres, live evals, backups, secret rotation. |
+
+### A.2 Runtime and services
+
+| Concern | Choice |
+|---|---|
+| Runtime | Node 22+ (dev box: Node 24.11), Next 16.2.6, React 19.2 |
+| DB / ORM | PostgreSQL (embedded Postgres 18 for dev/tests, CI Postgres 17) via Prisma 7.8 + `@prisma/adapter-pg` |
+| Queue / jobs | `Job` table claimed with `FOR UPDATE SKIP LOCKED` (default) or pg-boss (`AGENT_QUEUE=pg-boss`); LISTEN/NOTIFY wake-ups |
+| Workers | Inline in the web server, standalone `pnpm worker`, or `POST /api/internal/worker/tick` for serverless |
+| Auth | Stateless HMAC-signed cookie `steve_session` (30 days). GitHub OAuth; "sandbox login" (guest founder) in dev or when OAuth is unset |
+| Roles | owner, admin, member, billing, viewer (viewer read-only on agent work) |
+| LLM providers | Anthropic (`@anthropic-ai/sdk` 0.100): tiers planner `claude-opus-5-5`, worker `claude-sonnet-5-5`, triage `claude-haiku-4-5`. OpenAI pinnable per agent. Ollama local (no tools) for plain chat and two onboarding generators |
+| External tools | GitHub, Vercel, Stripe, Supabase, Postiz, Resend email, Plain support, PostHog, Sentry, Apify, Brave search (DuckDuckGo fallback) |
+| Observability | `log.ts` structured logs (JSON in prod) with run/session/org/job ids; Sentry via `SENTRY_DSN`; `/api/health` |
+
+### A.3 Request flow
+
+```
+client ──HTTP──▶ route handler (src/app/api/...)
+                  │ requireUser / requireOrgMember / requireOrgWriter / requireOrgAdmin (cookie) · API key for /v1
+                  │ zod parse · enforceRateLimit(bucket, key)
+                  ▼
+           domain service (src/lib/<domain>/data.ts)
+                  │ e.g. createTask(executeMode=now) / startTask / launchAgent / roadmap launch / chat /run / plan approve
+                  ▼
+           startAgentRun()  (src/lib/agents/run-service.ts — the only way to run an agent)
+                  │ kill switch · org pause · daily caps (org, department, agent) · Task→running · TaskSession · Run row
+                  ▼
+           enqueueAdvance(runId) ──▶ Job table ──▶ Worker (inline | pnpm worker | tick route)
+                                                    │ claim (SKIP LOCKED) · lease · retries with backoff
+                                                    ▼
+                                         advanceRun(runId)  (engine/advance.ts, one step per job)
+                                          ├─ model turn: runModelTurn (engine/models.ts) → text_delta / model_usage events
+                                          └─ tool slots: validate (zod) → policy decide → approval? → execute (timeout) → tool_result
+                                                    │ every event appended to RunEvent (seq) + NOTIFY
+                                                    ▼
+client ◀──SSE── GET .../sessions/:sessionId/stream  (replays RunEvent from Last-Event-ID, then tails)
+```
+
+### A.4 Departments
+
+- Eight departments: engineering, marketing, sales, design, support, operations, finance, legal.
+- **Defined** in `src/lib/onboarding/definitions.ts` (name, description, colour, icon) and `src/data/departments.ts` (context tabs, launch prompt, cover). **Registered** per org by `activateOrganization()` (`src/lib/onboarding/activation.ts`): one `Department` row and one default `Agent` (`<slug>-default`, mode `review_required`) each, with integration skill keys: engineering (github, vercel, supabase, monitoring), marketing (postiz), sales (email, apify), finance (stripe), support (support inbox); design, operations, legal get the always-on tools only.
+- **Prompted** by `buildPrompt()` (`src/lib/agents/prompt.ts`): a specific prompt for engineering, one generic prompt for the other seven (design adds a brand-kit JSON block). Org business plan + brand kit, department context, ranked memory, team directory, collaboration guide and the untrusted-data rule are appended in `prepareState()`.
+- **Orchestrated** by system agents: Chief of Staff (plans goals into a DAG, `propose_plan`), Reviewer (checks steps against acceptance criteria), plus delegation between department agents (`delegate_agent`, `delegate_many`, `ask_agent`).
+
+### A.5 Tool-use loop
+
+| Part | Where | How |
+|---|---|---|
+| Registry | `tools/registry.ts` | 17 always-on tools + integration tools gated by skill keys; kind-specific subsets (consult/plan/review/report are read-only). 44 tools total. |
+| Risk | `policy/risk.ts` | Every tool classified: read, write_internal, destructive, external_write, external_comms, spend, delegate. Unlisted = external_write. |
+| Validation | `tools/validate.ts` | Zod built from each tool's JSON schema; invalid input goes back to the model, never executed. |
+| Policy | `policy/engine.ts` | Pure allow/ask/deny from tool + args + agent mode (+ grants, rules, taint). Comms and spend always ask. |
+| Approvals | `policy/approvals.ts` | Durable `Approval` rows (once / this run / always for agent), edit-and-approve, expiry, one-tap signed links. Answer wakes the run via the queue. |
+| Execution | `tool-executor.ts` | Timeout (`AGENT_TOOL_TIMEOUT_MS`), output redaction + size cap, idempotency/repeat guard for outside effects, audit row per call. |
+| Retries | `engine/models.ts`, `engine/queue.ts` | Model: quick retries, per-provider circuit breaker, tier fallback model, server-side refusal fallback. Step: job retries with exponential backoff (max 5). |
+| Limits | `policy/limits.ts`, `run-scope.ts` | Tree-wide max depth 3, steps 60, tool calls 100, budget 200¢/run, 1000¢/org/day; per-agent 20 turns; dept/agent daily caps. |
+| Memory / context | `memory/store.ts`, `engine/models.ts` | Ranked, bounded memory injected per run; old tool output trimmed (or cleared server-side for thinking-bound models). No rolling summarisation. |
+| Handoff | `engine/handoff.ts` | `finish_run` with zod-validated handoff (status, summary, artifacts, findings, next steps, questions). Children run as their own runs; parent waits in `waiting_children`. `delegate_start`/`delegate_done` events. |
+| Injection defence | `policy/injection.ts` | Outside content screened and wrapped as untrusted; run is tainted (no auto-approvals); system prompt states tool output is data. |
+
+---
+
+## B. Feature inventory
+
+| Feature | Location | Status | Evidence | What's left |
+|---|---|---|---|---|
+| Auth: GitHub OAuth | `api/auth/github*`, `lib/auth/github-provider.ts` | Partial | Code path exists; never exercised (no client id/secret) | Needs `GITHUB_CLIENT_ID/SECRET`; verify live |
+| Auth: guest/sandbox login | `api/auth/sandbox-login`, `lib/auth/policy.ts` | Complete | Off in prod when OAuth set; tests | — |
+| Sessions | `lib/auth/session.ts` | Partial | HMAC cookie, 30-day cookie maxAge | `issuedAt` is never checked server-side: a copied cookie never expires; no revocation on logout |
+| User / org / membership model | `prisma/schema.prisma` | Complete | Roles + viewer enforcement, tenant isolation static test | Invites have no API |
+| Startup (company) creation | `api/orgs`, `describe`, `questions/*`, `business-plan`, `activate-departments` | Partial | Org + 8 departments + agents + roadmap created | **Business plan is a string template, not a model call**; fake progress "actions" arrays in responses; 5-call sequence is UI-driven |
+| Engineering dept | prompt, github/vercel/supabase/monitoring tools | Partial | Tools real (need keys); evals | Prompt asks for a markdown essay instead of doing the work with tools / saving artifacts |
+| Marketing dept | postiz tools | Partial | Evals | Generic prompt; no artifact contract |
+| Sales dept | email (Resend), apify | Partial | Evals; email always asks approval | Generic prompt |
+| Design dept | always-on tools + brand-kit extraction | Partial | Brand Kit.json extracted from final text | Generic prompt; extraction is text-scraping |
+| Support dept | Plain support tools | Partial | Evals | Generic prompt |
+| Operations dept | always-on tools only | Partial | Evals | Generic prompt; no deliverable contract |
+| Finance dept | Stripe tools (spend → always ask) | Partial | Evals | Generic prompt |
+| Legal dept | always-on tools only | Partial | Evals | Generic prompt; no disclaimer/deliverable contract |
+| Agent engine core | `lib/agents/engine/*` | Complete | 390 tests incl. crash recovery, leases, fan-out, limits | Never run against a real model (no key in any session so far) |
+| Run lifecycle | `engine/types.ts` | Complete | queued → running → waiting_approval / waiting_children → completed / failed / cancelled | No `status` event on transitions (UI must poll the run); "waiting for input" (questions) shares `waiting_approval` |
+| Tools (44) | `lib/agents/tools/*` | Partial | Integration tools call real APIs and return "not configured" without keys | **`read_file`/`write_file`/`list_files`/`delete_file` use the OS temp dir: agent output files are invisible to users and lost on restart/another instance** |
+| Plans (Chief of Staff) | `lib/agents/plans/*` | Complete | `plans.test.ts` golden scenario | People as step owners not supported |
+| Streaming / realtime | `.../sessions/:sessionId/stream` | Partial | SSE from durable log, Last-Event-ID resume, heartbeats | Stream is keyed by session, not run; no org-wide live stream (UI polls Mission Control) |
+| Persistence of runs/outputs | `Run`, `RunEvent`, `TaskSession`, chat | Complete | Replayable event log | — |
+| Artifacts | — | **Missing** | Outputs are scattered: run output text, task chat message, handoff `artifacts[]` refs, temp-dir files | First-class `Artifact` (typed, linked to run/task/department, reviewable) |
+| Memory | `lib/memory/*`, `memory_*` tools | Complete | `memory.test.ts` | Embeddings deferred (full-text) |
+| Knowledge search | `lib/knowledge/*` | Complete | `knowledge.test.ts` | Full-text only |
+| Cost & token tracking | `model_usage` events, `UsageRecord`, `pricing.ts` | Partial | Per-turn cost, per-tree usage row | **Billing usage fabricates `sandbox-*` usage records on first read** (`billing/data.ts ensureUsageRecords`) |
+| Error handling | `api/route-errors.ts` | Partial | Typed codes | Validation errors return 400 in some routes and 422 in others; several routes validate before auth (401 hidden behind 422); unknown errors leak `error.message` |
+| Rate limiting | `security/rate-limit.ts` | Complete | Postgres windows, `Retry-After` | — |
+| Background jobs | `engine/worker.ts`, `queue.ts` | Complete | Sweeper, schedules, retention, briefings | — |
+| Schedules / triggers / channels / public API | `lib/automations/*`, `api/v1`, `api/hooks` | Complete | `automations.test.ts` | — |
+| File handling | `lib/files/data.ts` | Partial | Text content kept as `previewText` (24k cap) in `metadataJson` | No blob storage (S3 env exists, unused); binaries are metadata only |
+| Chat (Cofounder) | `lib/chat/*`, `lib/ai/sandbox-chat.ts` | **Stub** | Plain replies call local Ollama, otherwise a fixed "offline" message | Route through the provider adapter; `/run` command works |
+| Settings | `lib/settings/data.ts` | Partial | Most sections persist | Env-file "pushed_to_vercel_sandbox" is fabricated; AI model options use legacy ids |
+| Integrations | `lib/integrations/*` | Partial | Vault-backed credentials, OAuth connect code | Activation seeds every provider as status `sandbox` (misleading) |
+| Billing (STEVE subscription) | `lib/billing/data.ts` | **Stub** | Fake `cus_sandbox_*` / `sub_sandbox_*` ids on upgrade | Needs Stripe keys; must not fabricate |
+| Approvals inbox | `api/orgs/:id/approvals*` | Complete | Batch, edit & approve, one-tap | — |
+| Mission control / health metrics | `lib/mission/*`, `observability/run-metrics.ts` | Complete | Tests | Metrics computed on read |
+| Briefings | `lib/briefings/*` | Complete | Tests | — |
+| Audit log / retention / PII | `lib/security/*` | Complete | `security.test.ts` | — |
+| Secrets vault + rotation | `security/vault.ts`, `scripts/secrets-rotate.ts` | Complete | Tests | KMS seam only |
+| API surface | 140 routes | Partial | Consistent `{data}` / `{error:{code,message,details}}` envelope | No shared contract types; responses are ad-hoc shapes with JSON-string fields; legacy UI-only routes (canvas view-state, design onboarding, referrals...) |
+| Shared types for frontend | — | **Missing** | — | One zod contract module + typed client |
+| Seeds | `prisma/seed.ts` | Partial | Creates a sandbox founder + org + departments + roadmap | Does not exercise any department or run |
+| Tests | 33 files, 390 tests | Partial | All pass (81 s) | No HTTP route tests (only a static auth scan); no end-to-end API test |
+| Env config | `.env.example` | Partial | Most vars documented | Missing `OLLAMA_URL`, `COLAB_API_URL`, `ENABLE_SANDBOX_LOGIN`, `DAILY_BRIEFINGS`; no central validation at startup |
+| Deployment config | `.github/workflows/ci.yml`, `docs/runbook.md` | Partial | CI: typecheck, lint:ci, test, build | **`pnpm build` fails without `DATABASE_URL`** (Prisma client built at import); no deploy doc for web + worker |
+| Health endpoint | `api/health` | Complete | DB, workers, queue | — |
+| Request ids | — | Missing | Logs carry run/job ids, not request ids | `x-request-id` through API logs |
+
+---
+
+## C. Health check (2026-12-03, Windows 11, Node 24.11.1, pnpm 10.23)
+
+| Command | Result |
+|---|---|
+| `pnpm install --frozen-lockfile` | ✅ 2 m 3 s |
+| `pnpm typecheck` | ✅ exit 0 (17 s) |
+| `pnpm lint` (`--max-warnings=0`) | ❌ exit 1: 0 errors, **53 warnings**, all unused vars in 13 legacy UI files (`src/components/{canvas,chat,integrations,marketing,onboarding,side-panel,tasks}`) |
+| `pnpm lint:ci` | ✅ (errors only) |
+| `pnpm test` | ✅ 33 files, 390 tests, 81.6 s (embedded Postgres) |
+| `pnpm build` (no `DATABASE_URL`) | ❌ "DATABASE_URL is not set" while collecting page data for `/api/ai/chat` — Prisma client is constructed at module load |
+
+**Code hygiene**
+- TODO/FIXME/HACK: none.
+- `console.*` in backend: 24 (should go through `log.ts`). Commented empty catches: 7 (all intentional "ignore malformed JSON").
+- Dead/legacy: `src/lib/ai/model-router.ts` `MODEL_MAP` keeps `*-sandbox` ids; `src/lib/design/tokens.ts`, `src/lib/z-index.ts` are UI-only; `/api/health/colab`, `/api/ai/chat` (Ollama tester), `/test` page; `artifacts/` holds dev logs and screenshots in git.
+- Duplicated logic: two error helpers (`lib/utils/error.ts createErrorResponse` vs `api/route-errors.ts routeError`); three places build "task chat thread if missing".
+- Unused deps (backend view): `better-sqlite3` (only the one-off SQLite importer), `@ffmpeg-installer/ffmpeg`, `fluent-ffmpeg` (no imports), `react-rnd`/`@xyflow/react`/`framer-motion` (legacy UI only).
+- Circular imports: none found that break; `engine/advance.ts` ↔ `plans/*` cross-import through wake modules (by design).
+
+**Security pass**
+- Secrets in code: none (only fake keys inside redaction tests).
+- Auth on routes: every `orgs/[orgId]` route checks membership directly or in its service (static test). Ordering bug: some routes parse/validate (and rate-limit) before checking auth.
+- Session cookie has no server-side expiry or revocation (see B).
+- Input validation: zod on all mutating core routes; a few GET query params are unvalidated strings (safe: Prisma parameterises).
+- Prompt injection: tool outputs screened and wrapped; policy decides on tool+args only; red-team tests pass.
+- Unsafe tool execution: no shell/eval tools. File tools are path-traversal guarded but write to the host temp dir.
+- CORS: none configured (same-origin only) — correct for cookie auth. Public API uses bearer keys.
+- Rate limits: auth, run start, uploads, approvals, public API, hooks. Chat model calls share `run_start`.
+- Build-time: production build needs a DB URL (see C).
+
+**Environment variables** (all read by code)
+Required in production: `DATABASE_URL`, `AUTH_SECRET` (≥32 chars), `ANTHROPIC_API_KEY` (for any agent work), `NEXT_PUBLIC_APP_URL`.
+Optional: everything else in `.env.example`. Missing from `.env.example`: `OLLAMA_URL`, `COLAB_API_URL`, `ENABLE_SANDBOX_LOGIN`, `DAILY_BRIEFINGS`.
+
+---
+
+## D. Gap list
+
+| # | Pri | Gap | Effort |
+|---|---|---|---|
+| G1 | P0 | Agent file tools write to the host temp dir; outputs are lost and never reach the user | M |
+| G2 | P0 | No first-class `Artifact` (typed outputs linked to run/task/department, reviewable) | M |
+| G3 | P0 | No shared API contract (zod + types + client) for the new frontend | L |
+| G4 | P0 | `pnpm build` fails without `DATABASE_URL` | S |
+| G5 | P0 | `pnpm lint` fails (53 warnings) | S |
+| G6 | P0 | Cofounder chat is a stub (local Ollama or a fixed offline message) | M |
+| G7 | P0 | Business plan generation is a template; fake progress arrays in onboarding responses | M |
+| G8 | P0 | Billing usage fabricates `sandbox-*` usage records; upgrade fabricates Stripe ids | S |
+| G9 | P0 | No end-to-end API test; no route-level integration tests | L |
+| G10 | P0 | Seed does not exercise any department; no demo that runs all 8 | M |
+| G11 | P0 | Backend imports UI-side `src/data/*` catalogs (blocks deleting the old UI) | S |
+| G12 | P1 | Department prompts: 7 of 8 share one generic "write an essay" prompt; no deliverable contract or tool guidance | M |
+| G13 | P1 | Run-centric API: no paginated run list, no start-work endpoint independent of tasks, stream keyed by session, no org live stream, no `status` events | M |
+| G14 | P1 | Session expiry not enforced server-side | S |
+| G15 | P1 | Validation status 400 vs 422; validation before auth; raw error messages leak on 500 | S |
+| G16 | P1 | No central env validation / fail-fast at startup; `.env.example` gaps | S |
+| G17 | P1 | No request id through API logs; 24 `console.*` calls in backend | S |
+| G18 | P1 | Integrations seeded as `sandbox`; env-file "pushed_to_vercel_sandbox" fabricated | S |
+| G19 | P1 | Per-department model configuration (only per-agent) | S |
+| G20 | P1 | Single-shot model calls (chat, business plan) bypass the provider adapter and cost tracking | M |
+| G21 | P1 | Backend README (setup, env, run, test, deploy web + worker) | S |
+| G22 | P2 | Blob storage (S3) for binary uploads | M |
+| G23 | P2 | Embeddings / pgvector for knowledge search | M |
+| G24 | P2 | Rolling summarisation of very long runs | M |
+| G25 | P2 | People as plan-step owners; invites API | M |
+| G26 | P2 | Live eval run against the real model (needs key) | S |
+| G27 | P2 | Real Stripe subscription billing for STEVE itself (needs keys) | M |
+| G28 | P2 | Remove unused deps (`fluent-ffmpeg`, `@ffmpeg-installer/ffmpeg`) and root clutter (checkpoints, old reports, `artifacts/`) | S |
+
+**External dependencies (not code):** Anthropic API key for any real agent work; GitHub OAuth app; Stripe, Vercel,
+Supabase, Postiz, Resend, Plain, PostHog, Sentry, Apify, Brave keys per integration. All tools already return a clear
+"not configured" message without them.
