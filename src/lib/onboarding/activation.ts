@@ -1,6 +1,7 @@
 import { getDepartmentVisual, initialDepartmentContext } from "@/server/catalog/departments";
 import { roadmapDependencyPairs } from "@/server/catalog/roadmap";
 import { prisma } from "@/lib/db/client";
+import { charterFor } from "@/server/departments/charters";
 import { departmentDefinitions, integrationProviders, roadmapDefinitions } from "@/lib/onboarding/definitions";
 
 const json = (value: unknown) => JSON.stringify(value);
@@ -64,7 +65,8 @@ export async function activateOrganization({
         departmentId: department.id,
         isDefault: true,
         toolsJson: json({ skillKeys: agentSkillKeysBySlug[definition.slug] ?? [] }),
-        permissionsJson: json({ mode: "review_required", dangerousActionsRequireApproval: true })
+        permissionsJson: json({ mode: "review_required", dangerousActionsRequireApproval: true }),
+        role: charterFor(definition.slug)?.mission ?? null
       },
       create: {
         organizationId,
@@ -76,7 +78,8 @@ export async function activateOrganization({
         status: "idle",
         model: "claude-sonnet-sandbox",
         toolsJson: json({ skillKeys: agentSkillKeysBySlug[definition.slug] ?? [] }),
-        permissionsJson: json({ mode: "review_required", dangerousActionsRequireApproval: true })
+        permissionsJson: json({ mode: "review_required", dangerousActionsRequireApproval: true }),
+        role: charterFor(definition.slug)?.mission ?? null
       }
     });
   }
@@ -133,19 +136,16 @@ export async function activateOrganization({
           externalId: `sandbox-${provider}`
         }
       },
-      update: {
-        status: "sandbox",
-        mode: "sandbox",
-        lastCheckedAt: new Date()
-      },
+      // Nothing is connected until the founder adds credentials or completes OAuth; tools say "not configured" until then.
+      update: {},
       create: {
         organizationId,
         provider,
-        status: "sandbox",
-        mode: "sandbox",
-        displayName: `${provider} sandbox`,
+        status: "not_connected",
+        mode: "unconfigured",
+        displayName: provider,
         externalId: `sandbox-${provider}`,
-        configJson: json({ sandbox: true }),
+        configJson: json({}),
         lastCheckedAt: new Date()
       }
     });

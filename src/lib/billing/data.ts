@@ -1,3 +1,4 @@
+import { AppError } from "@/lib/utils/error";
 import { ForbiddenError, requireOrgMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 
@@ -39,7 +40,6 @@ export type BillingData = Awaited<ReturnType<typeof getBillingData>>;
 export async function getBillingData(orgId: string) {
   await requireBillingAdmin(orgId);
   const account = await ensureBillingAccount(orgId);
-  await ensureUsageRecords(orgId);
   const usageRecords = await prisma.usageRecord.findMany({
     where: { organizationId: orgId },
     orderBy: { occurredAt: "desc" },
@@ -90,9 +90,11 @@ export async function getBillingData(orgId: string) {
     },
     dashboardLink: `/org/${orgId}/settings/billing#dashboard`,
     stripe: {
-      mode: "sandbox",
+      mode: stripeBillingConfigured() ? "live" : "not_configured",
       checkoutAvailable: false,
-      message: "Stripe checkout is sandboxed until live credentials are supplied in Payments settings."
+      message: stripeBillingConfigured()
+        ? "Plan changes are recorded; Stripe checkout for STEVE subscriptions is not built yet."
+        : "Subscription billing is not configured (STRIPE_SECRET_KEY). Plan changes are recorded without payment in development only."
     }
   };
 }
@@ -116,6 +118,10 @@ export async function upgradeBillingPlan({
     return { ok: false as const, reason: "Select Pro or Team." };
   }
 
+  // STEVE does not collect payment for its own plans yet: outside development a plan change needs billing configured.
+  if (process.env.NODE_ENV === "production") {
+    throw new AppError("Subscription billing is not configured yet, so the plan cannot be changed here.", 501, "NOT_CONFIGURED");
+  }
   const account = await ensureBillingAccount(orgId);
   await prisma.$transaction([
     prisma.billingAccount.update({
@@ -124,9 +130,7 @@ export async function upgradeBillingPlan({
         plan: selected.plan,
         status: "active",
         includedUsageCents: selected.includedUsageCents,
-        baseMonthlyCents: selected.baseMonthlyCents,
-        stripeCustomerId: account.stripeCustomerId ?? `cus_sandbox_${orgId.slice(-8)}`,
-        stripeSubscriptionId: account.stripeSubscriptionId ?? `sub_sandbox_${Date.now()}`
+        baseMonthlyCents: selected.baseMonthlyCents
       }
     }),
     prisma.organization.update({
@@ -143,7 +147,7 @@ export async function upgradeBillingPlan({
         action: "billing.plan.upgraded",
         targetType: "billing_account",
         targetId: account.id,
-        metadataJson: JSON.stringify({ plan: selected.plan, sandbox: true })
+        metadataJson: JSON.stringify({ plan: selected.plan, paymentCollected: false })
       }
     })
   ]);
@@ -180,22 +184,8 @@ async function ensureBillingAccount(orgId: string) {
   });
 }
 
-async function ensureUsageRecords(orgId: string) {
-  const existing = await prisma.usageRecord.count({ where: { organizationId: orgId } });
-  if (existing > 0) return;
-
-  const now = new Date();
-  await prisma.usageRecord.createMany({
-    data: usageCategories.map((category, index) => ({
-      organizationId: orgId,
-      category: category.category,
-      quantity: category.defaultQuantity,
-      unit: category.unit,
-      costCents: category.defaultCostCents,
-      sourceId: `sandbox-${category.category}`,
-      occurredAt: new Date(now.getTime() - index * 6 * 60 * 60 * 1000)
-    }))
-  });
+function stripeBillingConfigured() {
+  return !!process.env.STRIPE_SECRET_KEY?.trim();
 }
 
 export function formatCents(cents: number) {

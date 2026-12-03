@@ -7,7 +7,7 @@ import { artifactKindSchema, artifactReviewStatusSchema, departmentSlugSchema, e
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 // Auth and companies
-export const guestSignInRequest = z.object({ name: z.string().trim().min(1).max(80).optional(), email: z.string().trim().email().optional() });
+export const guestSignInRequest = z.object({ displayName: z.string().trim().min(1).max(80), email: z.string().trim().email().max(180) });
 export const logoutRequest = z.object({ everywhere: z.boolean().default(false) });
 export const createCompanyRequest = z.object({ name: z.string().trim().min(2).max(80), description: z.string().trim().max(2500).optional() });
 export const updateCompanyRequest = z.object({
@@ -70,7 +70,13 @@ export const decideApprovalRequest = z.object({
 export const answerQuestionRequest = z.object({ answer: text(4000) });
 
 // Plans
-export const createPlanRequest = z.object({ goal: text(2000), autoApprove: z.boolean().default(false) });
+export const createPlanRequest = z.object({
+  goal: z.string().trim().min(3).max(1000),
+  context: z.string().trim().max(4000).nullable().optional(),
+  roadmapItemId: z.string().trim().min(1).nullable().optional(),
+  /** Start without review when the plan fits the daily budget. Honoured for owners and admins only. */
+  autoApprove: z.boolean().optional()
+});
 
 // Artifacts
 export const listArtifactsQuery = paginationQuerySchema.extend({
@@ -101,3 +107,13 @@ export type DecideApprovalRequest = z.input<typeof decideApprovalRequest>;
 export type SetupCompanyRequest = z.infer<typeof setupCompanyRequest>;
 export type UpdateDepartmentRequest = z.infer<typeof updateDepartmentRequest>;
 export type ListArtifactsQuery = z.input<typeof listArtifactsQuery>;
+
+export const updateAgentRequest = z.object({
+  permissionMode: z.enum(["review_required", "sandbox_only", "trusted"]).optional(),
+  /** Pin a model id (claude-opus-5-5, claude-sonnet-5-5, claude-haiku-4-5) or null for the tier. */
+  model: z.enum(["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"]).nullable().optional(),
+  modelTier: z.enum(["triage", "worker", "planner"]).nullable().optional(),
+  /** Integration skill keys that unlock tools. */
+  skills: z.array(z.enum(["github-repository", "vercel-preview", "postiz-social", "email-outbound", "stripe-billing", "apify-scraping", "monitoring-ops", "supabase-database", "support-inbox"])).optional()
+});
+export type UpdateAgentRequest = z.infer<typeof updateAgentRequest>;

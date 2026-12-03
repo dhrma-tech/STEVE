@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { idSchema, isoDateSchema } from "./common";
-import { artifactSchema, planSummarySchema, runEventSchema, runSummarySchema } from "./domain";
+import { artifactSchema, messageSchema, planSummarySchema, runEventSchema, runSummarySchema } from "./domain";
 
 /**
  * Server-sent event streams.
@@ -33,3 +33,16 @@ export const activityMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("inbox"), pendingApprovals: z.number().int(), pendingQuestions: z.number().int() })
 ]);
 export type ActivityMessage = z.infer<typeof activityMessageSchema>;
+
+/**
+ * Conversation reply stream — the response body of `POST /api/orgs/:orgId/conversations/:threadId/messages`.
+ * Order: `user_message`, any number of `delta`, then `message` (the stored reply) or `error`, then `end`.
+ */
+export const conversationStreamMessageSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("user_message"), message: messageSchema }),
+  z.object({ type: z.literal("delta"), text: z.string() }),
+  z.object({ type: z.literal("message"), message: messageSchema }),
+  z.object({ type: z.literal("error"), code: z.string(), message: z.string() }),
+  z.object({ type: z.literal("end") })
+]);
+export type ConversationStreamMessage = z.infer<typeof conversationStreamMessageSchema>;

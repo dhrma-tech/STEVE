@@ -1,7 +1,8 @@
 import type { Approval as ApprovalRow, Artifact as ArtifactRow, Run as RunRow } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { parseStoredHandoff } from "@/lib/agents/engine/handoff";
-import { classifyToolCall } from "@/lib/agents/policy/risk";
+import { ALWAYS_ASK_RISKS, classifyToolCall } from "@/lib/agents/policy/risk";
+import { isBatchApprovable } from "@/lib/agents/policy/approval-inbox";
 import type {
   AgentRef,
   Approval,
@@ -197,6 +198,8 @@ export async function toApprovals(rows: ApprovalRow[]): Promise<Approval[]> {
       toolName: row.toolName,
       summary: row.description ?? row.title,
       risk: row.riskLevel,
+      alwaysAsk: !isQuestion && ALWAYS_ASK_RISKS.has(row.riskLevel as never),
+      batchable: !isQuestion && isBatchApprovable(row.riskLevel),
       payload: parseObject(row.payloadJson),
       agent: agent ? { ...agent.ref, department: agent.department?.name ?? "" } : null,
       runId: row.sessionId ? (runBySession.get(row.sessionId) ?? null) : null,

@@ -1,36 +1,27 @@
-import { z } from "zod";
-import { dataResponse, errorResponse } from "@/lib/api/responses";
-import { destinationForSession, getSession, setSessionCookie } from "@/lib/auth/session";
+import { dataResponse } from "@/lib/api/responses";
+import { routeError } from "@/lib/api/route-errors";
+import { parseJson } from "@/lib/api/http";
+import { setSessionCookie } from "@/lib/auth/session";
 import { findOrCreateSandboxUser } from "@/lib/auth/sandbox";
 import { isSandboxLoginEnabled } from "@/lib/auth/policy";
-import { clientIp, rateLimitResponse } from "@/lib/security/rate-limit";
+import { clientIp, enforceRateLimit } from "@/lib/security/rate-limit";
+import { sessionDto } from "@/lib/auth/session-dto";
+import { guestSignInRequest } from "@/contracts/requests";
+import { NotFoundError } from "@/lib/utils/error";
 
-const sandboxLoginSchema = z.object({
-  displayName: z.string().trim().min(1, "Display name is required").max(80),
-  email: z.email().max(180)
-});
-
+/**
+ * Guest sign-in (no GitHub). Offered in development, or in production only while GitHub OAuth is not configured
+ * (or ENABLE_SANDBOX_LOGIN=1). 404 when disabled. Sets the session cookie. → Session
+ */
 export async function POST(request: Request) {
-  const limited = await rateLimitResponse("auth", `ip:${clientIp(request)}`);
-  if (limited) return limited;
-  if (!isSandboxLoginEnabled()) {
-    return errorResponse("NOT_FOUND", "Not found.", 404);
+  try {
+    await enforceRateLimit("auth", `ip:${clientIp(request)}`);
+    if (!isSandboxLoginEnabled()) throw new NotFoundError("Not found.");
+    const body = await parseJson(request, guestSignInRequest);
+    const user = await findOrCreateSandboxUser(body);
+    await setSessionCookie(user.id);
+    return dataResponse(await sessionDto());
+  } catch (error) {
+    return routeError(error);
   }
-
-  const body = await request.json().catch(() => null);
-  const parsed = sandboxLoginSchema.safeParse(body);
-
-  if (!parsed.success) {
-    return errorResponse("VALIDATION_ERROR", "Sandbox login input is invalid.", 422, parsed.error.flatten());
-  }
-
-  const user = await findOrCreateSandboxUser(parsed.data);
-  await setSessionCookie(user.id);
-  const session = await getSession();
-
-  return dataResponse({
-    ...session,
-    nextRoute: destinationForSession(session)
-  });
 }
-

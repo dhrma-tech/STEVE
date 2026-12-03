@@ -1,50 +1,54 @@
-import { z } from "zod";
-import { dataResponse, errorResponse } from "@/lib/api/responses";
+import { dataResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
-import { agentNotFoundResponse, getAgentDetail, updateAgent } from "@/lib/agents/data";
+import { parseJson } from "@/lib/api/http";
+import { requireOrgAdmin, requireOrgMember } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/client";
 import { audit } from "@/lib/security/audit";
-import { requireOrgAdmin } from "@/lib/auth/session";
-
-const patchAgentSchema = z.object({
-  name: z.string().trim().min(1).max(120).nullable().optional(),
-  description: z.string().trim().max(1000).nullable().optional(),
-  departmentId: z.string().trim().min(1).nullable().optional(),
-  status: z.string().trim().min(1).max(80).nullable().optional(),
-  model: z.string().trim().max(120).nullable().optional(),
-  prompt: z.string().trim().max(4000).nullable().optional(),
-  skillKeys: z.array(z.string().trim().min(1)).optional(),
-  permissionMode: z.enum(["review_required", "sandbox_only", "trusted"]).nullable().optional(),
-  inboxAddress: z.string().trim().max(180).nullable().optional()
-});
+import { updateAgentRequest } from "@/contracts/requests";
+import { listAgents } from "@/lib/views/company";
+import { NotFoundError } from "@/lib/utils/error";
 
 type RouteContext = { params: Promise<{ orgId: string; agentId: string }> };
 
+async function findAgent(orgId: string, agentId: string) {
+  const agent = (await listAgents(orgId)).find((a) => a.id === agentId || a.slug === agentId);
+  if (!agent) throw new NotFoundError("Agent not found.");
+  return agent;
+}
+
+/** One agent by id or slug. → Agent */
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const { orgId, agentId } = await context.params;
-    const agent = await getAgentDetail(orgId, agentId);
-    return agent ? dataResponse(agent) : agentNotFoundResponse();
+    await requireOrgMember(orgId);
+    return dataResponse(await findAgent(orgId, agentId));
   } catch (error) {
     return routeError(error);
   }
 }
 
+/** Permission mode, model pin or tier, and integration skills (owners and admins). → Agent */
 export async function PATCH(request: Request, context: RouteContext) {
   try {
-    const parsed = patchAgentSchema.safeParse(await request.json().catch(() => ({})));
-    if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Agent update payload is invalid.", 422, parsed.error.flatten());
-    }
-
     const { orgId, agentId } = await context.params;
-    const agent = await updateAgent({ orgId, agentId, ...parsed.data });
-    if (agent) {
-      const { user } = await requireOrgAdmin(orgId);
-      await audit({ orgId, actorUserId: user.id, action: "agent.updated", targetType: "agent", targetId: agentId, metadata: { change: parsed.data } });
-    }
-    return agent ? dataResponse(agent) : agentNotFoundResponse();
+    const { user } = await requireOrgAdmin(orgId);
+    const body = await parseJson(request, updateAgentRequest);
+    const current = await findAgent(orgId, agentId);
+    const row = await prisma.agent.findUniqueOrThrow({ where: { id: current.id }, select: { permissionsJson: true, toolsJson: true } });
+    const permissions = JSON.parse(row.permissionsJson ?? "{}") as Record<string, unknown>;
+    const tools = JSON.parse(row.toolsJson ?? "{}") as Record<string, unknown>;
+    await prisma.agent.update({
+      where: { id: current.id },
+      data: {
+        ...(body.permissionMode ? { permissionsJson: JSON.stringify({ ...permissions, mode: body.permissionMode }) } : {}),
+        ...(body.model !== undefined ? { model: body.model ?? "claude-sonnet-sandbox" } : {}),
+        ...(body.modelTier !== undefined ? { modelTier: body.modelTier } : {}),
+        ...(body.skills ? { toolsJson: JSON.stringify({ ...tools, skillKeys: body.skills }) } : {})
+      }
+    });
+    await audit({ orgId, actorUserId: user.id, action: "agent.updated", targetType: "agent", targetId: current.id, metadata: { change: body } });
+    return dataResponse(await findAgent(orgId, current.id));
   } catch (error) {
     return routeError(error);
   }
 }
-

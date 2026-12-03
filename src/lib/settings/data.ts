@@ -274,7 +274,7 @@ export async function uploadEnvFile({
       organizationId: orgId,
       integrationId: vercel.id,
       eventType: "env_file.uploaded",
-      status: pushToVercel ? "pushed_to_vercel_sandbox" : "stored",
+      status: pushToVercel ? "stored_not_pushed" : "stored",
       payloadJson: json({
         fileName,
         environment,
@@ -317,7 +317,7 @@ export async function createSecret({
         organizationId: orgId,
         integrationId: vercel.id,
         eventType: "secret.pushed",
-        status: "pushed_to_vercel_sandbox",
+        status: "stored_not_pushed",
         payloadJson: json({ key: normalizeSecretKey(key), environment, valuesReturned: false })
       }
     });

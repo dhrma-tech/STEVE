@@ -204,12 +204,15 @@ export const approvalSchema = z.object({
   toolName: z.string().nullable(),
   summary: z.string(),
   risk: z.string(),
+  /** Contacts people, spends money or ships to production: never pre-approved, never batch-approved. */
+  alwaysAsk: z.boolean(),
+  /** May be approved together with others (POST /approvals/batch). */
+  batchable: z.boolean(),
   /** The call's arguments (secrets redacted) or, for a question, { question, context, options }. */
   payload: z.record(z.string(), z.unknown()),
   agent: agentRefSchema.extend({ department: z.string() }).nullable(),
   runId: idSchema.nullable(),
   sessionId: idSchema.nullable(),
-  /** Asked for after the run read content that looked like a prompt injection. */
   createdAt: isoDateSchema,
   expiresAt: nullableIsoDate,
   decidedAt: nullableIsoDate,

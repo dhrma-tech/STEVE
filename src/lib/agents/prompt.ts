@@ -1,5 +1,7 @@
 import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
+import { charterFor } from "@/server/departments/charters";
+import { fileText } from "@/lib/files/workspace";
 
 const json = (value: unknown) => JSON.stringify(value);
 
@@ -12,20 +14,16 @@ export async function loadOrgContext(orgId: string): Promise<{ businessPlan: str
       archivedAt: null,
       name: { in: ["Business Plan.md", "Brand Kit.json"] }
     },
-    select: { name: true, metadataJson: true }
+    select: { name: true, metadataJson: true, contentText: true },
+    orderBy: { updatedAt: "desc" }
   });
 
   let businessPlan = "";
   let brandKit = "";
-
   for (const file of files) {
-    if (!file.metadataJson) continue;
-    try {
-      const meta = JSON.parse(file.metadataJson) as { previewText?: string };
-      const text = meta.previewText ?? "";
-      if (file.name === "Business Plan.md") businessPlan = text;
-      if (file.name === "Brand Kit.json") brandKit = formatBrandKit(text);
-    } catch { /* ignore */ }
+    const text = fileText(file) ?? "";
+    if (file.name === "Business Plan.md" && !businessPlan) businessPlan = text;
+    if (file.name === "Brand Kit.json" && !brandKit) brandKit = formatBrandKit(text);
   }
 
   return { businessPlan, brandKit };
@@ -37,15 +35,19 @@ function formatBrandKit(raw: string): string {
     const kit = JSON.parse(raw) as {
       companyName?: string;
       theme?: string;
+      visualTheme?: string;
+      personality?: string;
       colorPalette?: { name?: string; primary?: string; secondary?: string; accent?: string };
+      colors?: { palette?: string; primary?: string; secondary?: string; accent?: string; neutral?: string };
       typography?: { heading?: string; body?: string };
       brandStyle?: string;
     };
+    const colors = kit.colors ?? (kit.colorPalette ? { ...kit.colorPalette, palette: kit.colorPalette.name } : null);
     return [
       kit.companyName  ? `Company name: ${kit.companyName}` : "",
-      kit.theme        ? `Visual theme: ${kit.theme}` : "",
-      kit.brandStyle   ? `Brand personality: ${kit.brandStyle}` : "",
-      kit.colorPalette ? `Colors: primary ${kit.colorPalette.primary ?? ""}, secondary ${kit.colorPalette.secondary ?? ""}, accent ${kit.colorPalette.accent ?? ""} (palette: ${kit.colorPalette.name ?? ""})` : "",
+      (kit.visualTheme ?? kit.theme) ? `Visual theme: ${kit.visualTheme ?? kit.theme}` : "",
+      (kit.personality ?? kit.brandStyle) ? `Brand personality: ${kit.personality ?? kit.brandStyle}` : "",
+      colors ? `Colors: primary ${colors.primary ?? ""}, secondary ${colors.secondary ?? ""}, accent ${colors.accent ?? ""}${"neutral" in colors && colors.neutral ? `, neutral ${colors.neutral}` : ""} (palette: ${colors.palette ?? ""})` : "",
       kit.typography   ? `Typography: ${kit.typography.heading ?? ""} (headings) / ${kit.typography.body ?? ""} (body)` : ""
     ].filter(Boolean).join("\n");
   } catch { return ""; }
@@ -70,113 +72,52 @@ export function buildPrompt(ctx: {
   businessPlan: string;
   brandKit: string;
 }): { system: string; user: string } {
-  const {
-    agentName, orgName, deptName, deptSlug, deptContext,
-    skillNames, taskTitle, taskDescription, subtasks,
-    fileNames, message, hasGithub, hasVercel,
-    businessPlan, brandKit
-  } = ctx;
+  const charter = charterFor(ctx.deptSlug);
+  const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
 
-  const capabilitiesLine = skillNames.length
-    ? `Your active capabilities: ${skillNames.join(", ")}.`
-    : "";
-
-  const contextLine = deptContext
-    ? `\nDepartment context:\n${deptContext}`
-    : "";
-
-  // Shared org knowledge injected into every agent's system prompt
-  const orgKnowledge = [
-    businessPlan
-      ? `\n--- Business Plan (authoritative reference) ---\n${businessPlan.slice(0, 2000)}${businessPlan.length > 2000 ? "\n[truncated]" : ""}\n---`
-      : "",
-    brandKit
-      ? `\n--- Brand Kit ---\n${brandKit}\n---`
-      : ""
-  ].filter(Boolean).join("\n");
-
-  if (deptSlug === "engineering") {
-    const system = [
-      `You are ${agentName}, an AI Engineering Agent at ${orgName} in the ${deptName} department.`,
-      capabilitiesLine,
-      contextLine,
-      orgKnowledge,
-      "",
-      "All implementation decisions must align with the Business Plan and Brand Kit above.",
-      "Produce a detailed, actionable engineering response using markdown.",
-      "Be specific about file names, function names, and implementation steps.",
-      "Respond in under 650 words."
-    ].filter(Boolean).join("\n");
-
-    const userLines: string[] = [
-      `Task: ${taskTitle}`,
-      taskDescription ? `Description: ${taskDescription}` : "",
-      message?.trim() ? `Note: ${message.trim()}` : "",
-      subtasks.length
-        ? `\nSubtasks:\n${subtasks.map((s) => `- [${s.status === "completed" ? "x" : " "}] ${s.title}`).join("\n")}`
-        : "",
-      fileNames.length
-        ? `\nAttached files:\n${fileNames.map((f) => `- ${f}`).join("\n")}`
-        : "",
-      hasGithub ? "\nGitHub integration: connected — include branch name, PR title, and commit message suggestions." : "",
-      hasVercel ? "\nVercel integration: connected — include deployment environment notes (staging/production)." : "",
-      "",
-      "Respond with these sections:",
-      "## Technical Approach",
-      "Briefly analyse the problem and your chosen solution strategy.",
-      "",
-      "## Implementation Plan",
-      "Numbered list of specific code changes — include file names, functions to create/modify, and logic.",
-      "",
-      "## Testing Checklist",
-      "What to test, how to test it, and which edge cases or error paths to cover.",
-      ...(hasGithub || hasVercel ? [
-        "",
-        "## Integration & Deployment",
-        hasGithub ? "PR title, branch name, commit message." : "",
-        hasVercel ? "Target environment, preview URL pattern, env vars to set." : ""
-      ] : []),
-      "",
-      "## Blockers & Follow-ups",
-      "Any dependencies, risks, or child tasks to create."
-    ];
-
-    return { system, user: userLines.filter((l) => l !== null && l !== undefined).join("\n") };
-  }
-
-  // ── Generic prompt for all other departments ──────────────────────────────
-  const system = [
-    `You are ${agentName}, an AI agent working in the ${deptName} department at ${orgName}.`,
-    capabilitiesLine,
-    contextLine,
-    orgKnowledge,
-    "",
-    "All output must align with the Business Plan and Brand Kit above.",
-    "Analyse the task and produce clear, actionable output using markdown headers.",
-    "Be practical and concise (under 450 words).",
-    deptSlug === "design" ? `\nCRITICAL OUTPUT REQUIREMENT — BRAND KIT JSON\n\nAt the very end of your response, you MUST include a valid JSON block in this exact format:\n\n{\n  "companyName": "<company name>",\n  "visualTheme": "<e.g. modern, minimal, bold, playful, corporate>",\n  "personality": "<3-word brand personality summary>",\n  "colors": {\n    "primary": "#hex",\n    "secondary": "#hex",\n    "accent": "#hex",\n    "neutral": "#hex",\n    "palette": "<palette name>"\n  },\n  "typography": {\n    "heading": "<font name>",\n    "body": "<font name>"\n  }\n}\n\nRules for the JSON block:\n- All hex values must be valid 6-digit hex codes starting with #\n- Colors must meet WCAG AA contrast ratio (4.5:1 minimum)\n- Font names must be real Google Fonts or system fonts\n- palette name should be 1-2 words describing the color scheme\n- Do not wrap the JSON in markdown code fences — output it as raw JSON after your ## Output section\n- This JSON will be automatically extracted and saved as Brand Kit.json for the entire organization` : ""
-  ].filter(Boolean).join("\n");
-
-  const userLines: string[] = [
-    `Task: ${taskTitle}`,
-    taskDescription ? `Description: ${taskDescription}` : "",
-    message?.trim() ? `Note: ${message.trim()}` : "",
-    subtasks.length
-      ? `\nSubtasks:\n${subtasks.map((s) => `- [${s.status === "completed" ? "x" : " "}] ${s.title}`).join("\n")}`
-      : "",
-    fileNames.length
-      ? `\nAttached files:\n${fileNames.map((f) => `- ${f}`).join("\n")}`
-      : "",
-    `\nDepartment: ${deptName}`,
-    "",
-    "Provide output in these sections:",
-    "## Approach",
-    "## Key Steps",
-    "## Output / Deliverables",
-    "## Blockers & Next Actions"
+  const sections: string[] = [
+    `You are ${ctx.agentName}, the ${ctx.deptName} agent at ${ctx.orgName}. ${charter?.mission ?? `You do the ${ctx.deptName} department's work.`}`,
+    [
+      "## How you work",
+      list([
+        "Do the work with your tools instead of describing what someone should do. A person reviews what you produce.",
+        `Save every deliverable as a file with write_file, under "${ctx.deptSlug}/" unless the task names another path. Write complete files, not outlines of them.`,
+        "Actions that contact people, spend money, publish, delete or change production are approved by a person; the system asks for you. Prepare the exact action and say why it is needed.",
+        "If only the founder can answer something, ask with ask_user rather than guessing. If another department owns part of the work, hand it over with delegate_agent or ask with ask_agent.",
+        "Use what the company already knows (business plan, brand kit, memory) and record new durable facts with memory_store.",
+        "Finish with a short summary: what you produced (file paths), decisions you made, and open questions.",
+        ...(charter?.howToWork ?? [])
+      ])
+    ].join("\n")
   ];
+  if (charter) {
+    sections.push(`## What you deliver\n${list(charter.deliverables.map((d) => `${d.title} — ${d.path}`))}`);
+    sections.push(`## Quality bar\n${list(charter.qualityBar)}`);
+  }
+  const integrations = [
+    ctx.hasGithub ? "GitHub (repository work through branches and pull requests)" : null,
+    ctx.hasVercel ? "Vercel (deployment status; deploys need approval)" : null,
+    ...ctx.skillNames.filter((key) => key !== "github-repository" && key !== "vercel-preview")
+  ].filter(Boolean) as string[];
+  if (integrations.length) sections.push(`## Connected capabilities\n${list(integrations)}`);
+  if (ctx.deptContext) sections.push(`## Department context\n${ctx.deptContext}`);
+  if (ctx.businessPlan) {
+    const plan = ctx.businessPlan.length > 4000 ? `${ctx.businessPlan.slice(0, 4000)}\n[truncated]` : ctx.businessPlan;
+    sections.push(`## Business plan (the company's reference)\n${plan}`);
+  }
+  if (ctx.brandKit) sections.push(`## Brand kit\n${ctx.brandKit}`);
 
-  return { system, user: userLines.filter((l) => l !== null && l !== undefined).join("\n") };
+  const user = [
+    `Task: ${ctx.taskTitle}`,
+    ctx.taskDescription && ctx.taskDescription.trim() !== ctx.taskTitle.trim() ? `\n${ctx.taskDescription.trim()}` : "",
+    ctx.message?.trim() && ctx.message.trim() !== ctx.taskDescription?.trim() ? `\nNote from the founder: ${ctx.message.trim()}` : "",
+    ctx.subtasks.length ? `\nSubtasks:\n${ctx.subtasks.map((s) => `- [${s.status === "completed" ? "x" : " "}] ${s.title}`).join("\n")}` : "",
+    ctx.fileNames.length ? `\nAttached files (read them with read_file):\n${ctx.fileNames.map((f) => `- ${f}`).join("\n")}` : ""
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return { system: sections.join("\n\n"), user };
 }
 
 // ── Brand Kit extraction — runs after design agent completes brand_identity ───

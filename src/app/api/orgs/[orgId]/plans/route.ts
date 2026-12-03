@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { createPlanRequest } from "@/contracts/requests";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
 import { requireOrgMember, requireOrgWriter } from "@/lib/auth/session";
@@ -6,13 +6,7 @@ import { prisma } from "@/lib/db/client";
 import { createGoalPlan, getPlan, listPlans } from "@/lib/agents/plans/store";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 
-const createSchema = z.object({
-  goal: z.string().trim().min(3).max(1000),
-  context: z.string().trim().max(4000).nullable().optional(),
-  roadmapItemId: z.string().trim().min(1).nullable().optional(),
-  /** Start without review when the plan fits the daily budget. Honoured for owners and admins only. */
-  autoApprove: z.boolean().optional()
-});
+const createSchema = createPlanRequest;
 
 type RouteContext = { params: Promise<{ orgId: string }> };
 

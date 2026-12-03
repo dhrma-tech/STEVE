@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
-import { createAgent, getAgentWorkspaceData } from "@/lib/agents/data";
+import { createAgent } from "@/lib/agents/data";
+import { requireOrgMember } from "@/lib/auth/session";
+import { listAgents } from "@/lib/views/company";
 
 const createAgentSchema = z.object({
   departmentId: z.string().trim().min(1),
@@ -16,15 +18,12 @@ const createAgentSchema = z.object({
 
 type RouteContext = { params: Promise<{ orgId: string }> };
 
-export async function GET(request: Request, context: RouteContext) {
+/** Every active agent with its department, mode, model and tools. → Agent[] */
+export async function GET(_request: Request, context: RouteContext) {
   try {
     const { orgId } = await context.params;
-    const { searchParams } = new URL(request.url);
-    return dataResponse(await getAgentWorkspaceData(orgId, {
-      departmentId: searchParams.get("departmentId"),
-      status: searchParams.get("status"),
-      q: searchParams.get("q")
-    }));
+    await requireOrgMember(orgId);
+    return dataResponse(await listAgents(orgId));
   } catch (error) {
     return routeError(error);
   }

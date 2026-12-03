@@ -1,86 +1,17 @@
-import { randomBytes } from "node:crypto";
-import { z } from "zod";
-import { dataResponse, errorResponse } from "@/lib/api/responses";
-import { requireUser } from "@/lib/auth/session";
-import { prisma } from "@/lib/db/client";
+import { dataResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
+import { parseJson } from "@/lib/api/http";
+import { requireUser } from "@/lib/auth/session";
+import { createCompanyRequest } from "@/contracts/requests";
+import { createCompany } from "@/lib/companies/service";
 
-const createOrgSchema = z.object({
-  name: z.string().trim().min(2).max(80)
-});
-
+/** Create a company; the caller becomes its owner. Next: POST /api/orgs/:orgId/setup. → 201 Company */
 export async function POST(request: Request) {
   try {
     const user = await requireUser();
-    const body = await request.json().catch(() => null);
-    const parsed = createOrgSchema.safeParse(body);
-
-    if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Organization name is invalid.", 422, parsed.error.flatten());
-    }
-
-    const slug = await uniqueSlug(parsed.data.name);
-    const organization = await prisma.organization.create({
-      data: {
-        name: parsed.data.name,
-        slug,
-        status: "onboarding",
-        stage: "idea",
-        currentPlan: "trial",
-        trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-        memberships: {
-          create: {
-            userId: user.id,
-            role: "owner",
-            acceptedAt: new Date()
-          }
-        }
-      }
-    });
-
-    await prisma.user.update({
-      where: { id: user.id },
-      data: {
-        lastOrgSlug: organization.slug,
-        onboardingStatus: "complete"
-      }
-    });
-
-    await prisma.notificationPreference.upsert({
-      where: { userId_organizationId: { userId: user.id, organizationId: organization.id } },
-      update: {},
-      create: {
-        userId: user.id,
-        organizationId: organization.id,
-        desktopAlerts: false
-      }
-    });
-
-    return dataResponse({
-      organization: {
-        id: organization.id,
-        name: organization.name,
-        slug: organization.slug,
-        status: organization.status
-      }
-    });
+    const body = await parseJson(request, createCompanyRequest);
+    return dataResponse(await createCompany(user.id, body), { status: 201 });
   } catch (error) {
     return routeError(error);
   }
 }
-
-async function uniqueSlug(name: string) {
-  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 40) || "company";
-
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const suffix = randomBytes(3).toString("hex");
-    const slug = `${base}-${suffix}`;
-    const existing = await prisma.organization.findUnique({ where: { slug } });
-    if (!existing) {
-      return slug;
-    }
-  }
-
-  return `${base}-${Date.now().toString(36)}`;
-}
-

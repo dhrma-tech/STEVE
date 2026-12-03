@@ -1,18 +1,26 @@
 import { dataResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
 import { requireOrgMember } from "@/lib/auth/session";
-import { listPendingApprovals } from "@/lib/agents/policy/approval-inbox";
-import { listOpenQuestions } from "@/lib/agents/policy/approvals";
+import { prisma } from "@/lib/db/client";
+import { toApprovals } from "@/lib/dto";
 
 type RouteContext = { params: Promise<{ orgId: string }> };
 
-/** The approvals inbox: tool calls waiting for a person, and agents' open questions. */
+/**
+ * The inbox: tool calls waiting for approval and questions agents asked, oldest first (at most 200).
+ * Decide with POST /approvals/:id/decide (tools), /agent-questions/:id/answer (questions) or /approvals/batch.
+ * → { items: Approval[], role }
+ */
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const { orgId } = await context.params;
     const { membership } = await requireOrgMember(orgId);
-    const [approvals, questions] = await Promise.all([listPendingApprovals(orgId), listOpenQuestions(orgId)]);
-    return dataResponse({ approvals, questions, role: membership.role });
+    const rows = await prisma.approval.findMany({
+      where: { organizationId: orgId, status: "pending", sessionId: { not: null }, kind: { in: ["tool", "question"] } },
+      orderBy: { createdAt: "asc" },
+      take: 200
+    });
+    return dataResponse({ items: await toApprovals(rows), role: membership.role });
   } catch (error) {
     return routeError(error);
   }

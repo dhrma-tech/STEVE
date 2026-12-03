@@ -59,7 +59,14 @@ import { enqueueAdvance } from "./wake";
 
 /** Hard cap on model turns for one agent, on top of the run tree's step limit. */
 const MAX_TURNS_PER_AGENT = 20;
+
+/** The agent's turn cap: its department's setting, or the default. */
+function maxTurns(ctx: { agent: { department: { maxTurns: number | null } } }): number {
+  const value = ctx.agent.department.maxTurns;
+  return value && value > 0 ? value : MAX_TURNS_PER_AGENT;
+}
 const TEXT_FLUSH_MS = 250;
+const EFFORTS: ReadonlySet<string> = new Set(["low", "medium", "high", "xhigh", "max"]);
 const LOW_RISK = new Set(["read", "write_internal"]);
 
 /**
@@ -239,7 +246,11 @@ async function prepareState(run: Run, agent: NonNullable<Awaited<ReturnType<type
   } catch { /* ignore */ }
 
   const request = run.requestText;
-  const model = resolveRunModel({ agentModel: agent.model, agentTier: agent.modelTier, kind: run.kind });
+  // The agent's own pin or tier wins; otherwise its department's settings (system agents always plan on their tier).
+  const departmentTier = PLAN_PROMPT_KINDS.has(run.kind) ? null : agent.department.modelTier;
+  const resolved = resolveRunModel({ agentModel: agent.model, agentTier: agent.modelTier ?? departmentTier, kind: run.kind });
+  const departmentEffort = agent.department.effort && EFFORTS.has(agent.department.effort) ? (agent.department.effort as RunState["effort"]) : null;
+  const model = departmentEffort && resolved.effort && !PLAN_PROMPT_KINDS.has(run.kind) ? { ...resolved, effort: departmentEffort } : resolved;
   // Only the memories that matter for this request, bounded in count and size (company, department, own notes).
   const memorySection = renderMemorySection(rankMemories(memories, `${task?.title ?? ""}\n${request}`, memoryScopes), {
     departmentName: agent.department.name,
@@ -358,7 +369,7 @@ class TextFlusher {
 async function stepModelTurn(ctx: StepContext): Promise<AdvanceResult> {
   const { run, budget, state, emit } = ctx;
 
-  if (run.turnCount >= MAX_TURNS_PER_AGENT) {
+  if (run.turnCount >= maxTurns(ctx)) {
     return complete(ctx, run.outputText);
   }
 
@@ -444,7 +455,7 @@ async function stepModelTurn(ctx: StepContext): Promise<AdvanceResult> {
     // Delegated work must end with a structured handoff, and planning with a plan. Ask once; after that, delegated
     // work's text is wrapped so the parent still gets a handoff, and the scheduler reports a plan that never came.
     const ending = requiredEnding(run.kind);
-    if (ending && !state.nudgedToFinish && run.turnCount + 1 < MAX_TURNS_PER_AGENT) {
+    if (ending && !state.nudgedToFinish && run.turnCount + 1 < maxTurns(ctx)) {
       state.nudgedToFinish = true;
       state.messages.push({
         role: "user",
