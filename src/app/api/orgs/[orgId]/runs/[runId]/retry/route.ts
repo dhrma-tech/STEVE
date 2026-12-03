@@ -1,22 +1,21 @@
-import { z } from "zod";
-import { errorResponse } from "@/lib/api/responses";
+import { dataResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
+import { parseJson } from "@/lib/api/http";
 import { requireOrgWriter } from "@/lib/auth/session";
-import { retryRun } from "@/lib/mission/data";
-import { runActionResponse } from "@/lib/mission/http";
-
-const retrySchema = z.object({ message: z.string().trim().max(4000).nullable().optional() });
+import { enforceRateLimit } from "@/lib/security/rate-limit";
+import { retryRunRequest } from "@/contracts/requests";
+import { retryRunById } from "@/lib/runs/service";
 
 type RouteContext = { params: Promise<{ orgId: string; runId: string }> };
 
-/** Run a finished task again (optionally with a changed instruction). The old run stays in the history. */
+/** Run a finished task run again, optionally with a changed instruction. → 201 RunSummary (the new run) */
 export async function POST(request: Request, context: RouteContext) {
   try {
     const { orgId, runId } = await context.params;
     await requireOrgWriter(orgId);
-    const parsed = retrySchema.safeParse(await request.json().catch(() => ({})));
-    if (!parsed.success) return errorResponse("VALIDATION_ERROR", "The retry request is invalid.", 422, parsed.error.flatten());
-    return runActionResponse(await retryRun({ orgId, runId, message: parsed.data.message }));
+    const body = await parseJson(request, retryRunRequest);
+    await enforceRateLimit("run_start", `org:${orgId}`);
+    return dataResponse(await retryRunById(orgId, runId, body.message), { status: 201 });
   } catch (error) {
     return routeError(error);
   }

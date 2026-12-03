@@ -1,22 +1,23 @@
-import { z } from "zod";
-import { errorResponse } from "@/lib/api/responses";
+import { dataResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
+import { parseJson } from "@/lib/api/http";
 import { requireOrgWriter } from "@/lib/auth/session";
+import { runCommentRequest } from "@/contracts/requests";
 import { addRunComment } from "@/lib/mission/data";
-import { runActionResponse } from "@/lib/mission/http";
-
-const commentSchema = z.object({ body: z.string().trim().min(1).max(4000) });
+import { ConflictError, NotFoundError } from "@/lib/utils/error";
 
 type RouteContext = { params: Promise<{ orgId: string; runId: string }> };
 
-/** Comment on a run. The comment lands in the task's chat, where the team and later runs see it. */
+/** Comment on a run; the comment lands in its task chat, where the team and later runs see it. → 201 { messageId } */
 export async function POST(request: Request, context: RouteContext) {
   try {
     const { orgId, runId } = await context.params;
     const { user } = await requireOrgWriter(orgId);
-    const parsed = commentSchema.safeParse(await request.json().catch(() => ({})));
-    if (!parsed.success) return errorResponse("VALIDATION_ERROR", "A comment is required.", 422, parsed.error.flatten());
-    return runActionResponse(await addRunComment({ orgId, runId, userId: user.id, body: parsed.data.body }));
+    const body = await parseJson(request, runCommentRequest);
+    const result = await addRunComment({ orgId, runId, userId: user.id, body: body.body });
+    if (result.kind === "not_found") throw new NotFoundError("Run not found.");
+    if (result.kind === "conflict") throw new ConflictError(result.message);
+    return dataResponse(result.value, { status: 201 });
   } catch (error) {
     return routeError(error);
   }

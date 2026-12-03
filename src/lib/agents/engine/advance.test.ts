@@ -59,9 +59,10 @@ async function setup(mode: PermissionMode = "review_required") {
   return { parent, child, task, start };
 }
 
-/** A run's events without the per-turn usage records, which the event-order assertions are not about. */
+/** A run's events without per-turn usage records, status transitions and artifacts, which these assertions are not about. */
+const BOOKKEEPING = new Set(["model_usage", "status", "artifact"]);
 const eventsOf = async (runId: string) =>
-  (await listEvents(runId, 0, 1000)).filter((e) => e.type !== "model_usage").map((e) => ({ type: e.type, ...e.data }));
+  (await listEvents(runId, 0, 1000)).filter((e) => !BOOKKEEPING.has(e.type)).map((e) => ({ type: e.type, ...e.data }));
 const typesOf = async (runId: string) => (await eventsOf(runId)).map((e) => e.type);
 const runStatus = async (runId: string) => (await getRun(runId))?.status;
 
@@ -647,9 +648,14 @@ describe("event log", () => {
 
     // Each turn's text is written before that turn's usage record.
     const all = await listEvents(run.id, 0);
-    expect(all.map((e) => e.seq)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(all.map((e) => e.type)).toEqual(["model_usage", "tool_call", "tool_result", "text_delta", "model_usage", "done"]);
-    const missed = await listEvents(run.id, 3); // the client saw up to event 3
-    expect(missed.map((e) => e.type)).toEqual(["text_delta", "model_usage", "done"]);
+    // Gap-free numbering from 1.
+    expect(all.map((e) => e.seq)).toEqual(all.map((_, index) => index + 1));
+    const work = all.filter((e) => e.type !== "status");
+    expect(work.map((e) => e.type)).toEqual(["model_usage", "tool_call", "tool_result", "text_delta", "model_usage", "artifact", "done"]);
+    // Every status transition is logged, ending in completed.
+    expect(all.filter((e) => e.type === "status").map((e) => e.data.status)).toEqual(["running", "completed"]);
+    const seen = work[2]!.seq; // the client saw up to the tool result
+    const missed = (await listEvents(run.id, seen)).filter((e) => e.type !== "status");
+    expect(missed.map((e) => e.type)).toEqual(["text_delta", "model_usage", "artifact", "done"]);
   });
 });

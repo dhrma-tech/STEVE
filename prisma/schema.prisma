@@ -381,6 +381,8 @@ model File {
   visibility       String
   currentVersionId String?
   metadataJson     String?
+  /// Workspace path for files agents write ("marketing/launch-copy.md"); unique per org among unarchived files.
+  path             String?
   /// Text body of the current version (documents, code, markdown, JSON, CSV), up to 1 MB. Null for binary files.
   contentText      String?
   createdAt        DateTime      @default(now())
@@ -396,6 +398,7 @@ model File {
   @@index([organizationId, folderId])
   @@index([organizationId, departmentId])
   @@index([organizationId, taskId])
+  @@index([organizationId, path])
   @@index([name])
 }
 
@@ -1148,6 +1151,8 @@ model Artifact {
   kind             String
   title            String
   summary          String?
+  /// Body of a report (the run's final output); documents keep their text in the linked File.
+  contentText      String?
   /// External reference (URL, PR link, deployment id) or a workspace path.
   ref              String?
   fileId           String?

@@ -4,7 +4,8 @@ ADD COLUMN     "maxTurns" INTEGER,
 ADD COLUMN     "modelTier" TEXT;
 
 -- AlterTable
-ALTER TABLE "File" ADD COLUMN     "contentText" TEXT;
+ALTER TABLE "File" ADD COLUMN     "contentText" TEXT,
+ADD COLUMN     "path" TEXT;
 
 -- AlterTable
 ALTER TABLE "FileVersion" ADD COLUMN     "contentText" TEXT;
@@ -16,6 +17,7 @@ CREATE TABLE "Artifact" (
     "kind" TEXT NOT NULL,
     "title" TEXT NOT NULL,
     "summary" TEXT,
+    "contentText" TEXT,
     "ref" TEXT,
     "fileId" TEXT,
     "runId" TEXT,
@@ -59,6 +61,9 @@ CREATE INDEX "Artifact_fileId_idx" ON "Artifact"("fileId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Artifact_organizationId_dedupeKey_key" ON "Artifact"("organizationId", "dedupeKey");
+
+-- CreateIndex
+CREATE INDEX "File_organizationId_path_idx" ON "File"("organizationId", "path");
 
 -- CreateIndex
 CREATE INDEX "Run_organizationId_parentRunId_createdAt_idx" ON "Run"("organizationId", "parentRunId", "createdAt");

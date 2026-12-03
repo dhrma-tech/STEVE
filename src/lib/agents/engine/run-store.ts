@@ -279,7 +279,9 @@ export async function acquireRunLease(runId: string, workerId: string, ttlMs: nu
 
 export async function extendRunLease(runId: string, workerId: string, ttlMs: number) {
   await prisma.run.updateMany({
-    where: { id: runId, lockedBy: workerId },
+    // Only a live lease is extended: once it has expired another worker may take the run over, and a stalled worker
+    // waking up must not take it back.
+    where: { id: runId, lockedBy: workerId, lockedUntil: { gt: new Date() } },
     data: { lockedUntil: new Date(Date.now() + ttlMs) }
   });
 }

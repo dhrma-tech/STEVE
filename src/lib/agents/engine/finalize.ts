@@ -1,6 +1,7 @@
 import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { maybeExtractAndSaveBrandKit } from "../prompt";
+import { registerRunArtifacts } from "@/lib/artifacts/store";
 import type { RunBudget } from "../policy/limits";
 import { ACTIVE_STATUSES } from "./types";
 import type { Run } from "./run-store";
@@ -86,6 +87,11 @@ export async function finalizeRunRecords(params: {
         }
       });
     }
+  }
+
+  // What the run produced becomes reviewable artifacts (its report and any outside results it handed back).
+  if (outcome === "completed") {
+    await registerRunArtifacts(run.id).catch((error) => log.error("could not register run artifacts", { runId: run.id, error }));
   }
 
   // Brand kit extraction: only for Design department agents.

@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import { createAnthropic } from "@/lib/ai/anthropic-client";
 import OpenAI from "openai";
 import { bindsThinkingToConversation, supportsEffort, supportsServerFallback, type Effort } from "@/lib/ai/model-tiers";
 import type { AgentTool } from "../tools/types";
@@ -210,7 +210,7 @@ async function anthropicTurn(p: {
   onText: (delta: string) => void;
   effort: Effort | null;
 }): Promise<ModelTurn> {
-  const client = new Anthropic({ apiKey: p.apiKey });
+  const client = createAnthropic(p.apiKey);
   // Prompt caching: the tool list and the system prompt are the same on every turn of a run, so they are cached
   // (render order is tools, then system, then messages), and the conversation so far is cached at its tail.
   const tools = p.tools.map((t, index) => ({

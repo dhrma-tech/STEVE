@@ -19,6 +19,7 @@ export type AgentEvent =
       type: "delegate_start";
       childAgentSlug: string;
       childSessionId: string;
+      childRunId?: string;
       /** delegation (handed work) or consult (asked a read-only question). */
       kind?: string;
       objective?: string;
@@ -56,6 +57,20 @@ export type AgentEvent =
       type: "injection_suspected";
       tool: string;
       excerpt: string;
+    }
+  | {
+      /** The run changed status (queued → running → waiting → finished). waitingFor says what a waiting run needs. */
+      type: "status";
+      status: string;
+      waitingFor: "approval" | "input" | "children" | null;
+      reason?: string | null;
+    }
+  | {
+      /** The run produced a reviewable output (see src/lib/artifacts). */
+      type: "artifact";
+      artifactId: string;
+      kind: "document" | "file" | "report" | "link" | "pr" | "deployment" | "post" | "email" | "record" | "task";
+      title: string;
     }
   | { type: "done"; output: string }
   | { type: "error"; message: string };

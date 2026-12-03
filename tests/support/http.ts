@@ -29,7 +29,7 @@ export function sessionCookie(): string | undefined {
 
 export type CallResult<T = unknown> = { status: number; headers: Headers; body: T; raw: Response };
 
-type Handler = (request: Request, context: { params: Promise<Record<string, string>> }) => Promise<Response> | Response;
+type Handler = (request: Request, context: { params: Promise<never> }) => Promise<Response> | Response;
 
 /** Invoke a route handler the way Next does and decode its JSON (or return the raw Response for streams). */
 export async function call<T = { data?: unknown; error?: { code: string; message: string; details?: unknown } }>(
@@ -48,7 +48,7 @@ export async function call<T = { data?: unknown; error?: { code: string; message
     headers,
     body: options.body === undefined || method === "GET" ? undefined : typeof options.body === "string" ? options.body : JSON.stringify(options.body)
   });
-  const raw = await handler(request, { params: Promise.resolve(options.params ?? {}) });
+  const raw = await handler(request, { params: Promise.resolve(options.params ?? {}) as Promise<never> });
   const type = raw.headers.get("content-type") ?? "";
   const body = (type.includes("application/json") ? await raw.clone().json() : null) as T;
   return { status: raw.status, headers: raw.headers, body, raw };

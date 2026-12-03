@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db/client";
 import { resolveRunModel } from "@/lib/ai/model-router";
+import { anthropicApiKey } from "@/lib/ai/anthropic-client";
 import { bindsThinkingToConversation } from "@/lib/ai/model-tiers";
 import { log, reportError } from "@/lib/observability/log";
 import { UNTRUSTED_DATA_RULE } from "../policy/injection";
@@ -20,6 +21,7 @@ import { planRunSystemPrompt, PLAN_PROMPT_KINDS } from "../plans/prompts";
 import { isSystemAgentSlug } from "../plans/system-agents";
 import { enqueuePlanAdvance } from "../plans/wake";
 import { captureRunLearning } from "@/lib/memory/learning";
+import { registerRunArtifacts } from "@/lib/artifacts/store";
 import { finishBriefingForRun } from "@/lib/briefings/briefings";
 import { rankMemories, renderMemorySection, scopesFor, visibleMemories } from "@/lib/memory/store";
 import type { AgentTool, ToolContext } from "../tools/types";
@@ -38,6 +40,7 @@ import {
   acquireRunLease,
   activeDescendants,
   addRunCost,
+  appendEvent,
   assertWithinBudgetCaps,
   budgetFromRoot,
   emitRunEvent,
@@ -366,7 +369,7 @@ async function stepModelTurn(ctx: StepContext): Promise<AdvanceResult> {
     return complete(ctx, text);
   }
 
-  const apiKey = state.provider === "anthropic" ? process.env.ANTHROPIC_API_KEY : process.env.OPENAI_API_KEY;
+  const apiKey = state.provider === "anthropic" ? anthropicApiKey() : process.env.OPENAI_API_KEY;
   if (!apiKey) {
     throw new Error(
       state.provider === "anthropic"
@@ -894,6 +897,7 @@ async function startChildren(ctx: StepContext, slot: Slot) {
         type: "delegate_start",
         childAgentSlug: brief.agentSlug,
         childSessionId: childRun.sessionId,
+        childRunId: childRun.id,
         kind: consult ? "consult" : "delegation",
         objective: brief.objective.slice(0, 300)
       });
@@ -1013,7 +1017,19 @@ async function setStatus(runId: string, status: string, extra: Record<string, un
     where: { id: runId, status: { notIn: ["completed", "failed", "cancelled"] } },
     data: { status, ...extra }
   });
-  return result.count === 1;
+  if (result.count !== 1) return false;
+  // Every transition is in the event log, so a live view never has to poll the run for its status.
+  await appendEvent(runId, { type: "status", status, waitingFor: await waitingFor(runId, status), reason: (extra.errorMessage as string | undefined) ?? null });
+  return true;
+}
+
+/** What a waiting run needs: a person's answer (a question), an approval, or its delegated work. */
+async function waitingFor(runId: string, status: string): Promise<"approval" | "input" | "children" | null> {
+  if (status === "waiting_children") return "children";
+  if (status !== "waiting_approval") return null;
+  const run = await prisma.run.findUnique({ where: { id: runId }, select: { sessionId: true } });
+  const question = run ? await prisma.approval.count({ where: { sessionId: run.sessionId, status: "pending", kind: "question" } }) : 0;
+  return question > 0 ? "input" : "approval";
 }
 
 async function agentName(agentId: string): Promise<string> {
@@ -1046,6 +1062,8 @@ async function complete(ctx: StepContext, text: string): Promise<AdvanceResult> 
   }
   const extra = resultJson ? { finishedAt: new Date(), resultJson, outputText: output } : { finishedAt: new Date() };
   if (!(await setStatus(run.id, "completed", extra))) return "finished";
+  // Outputs are registered before `done`, so a live stream (which ends at `done`) sees their artifact events.
+  await registerRunArtifacts(run.id).catch((error) => log.error("could not register run artifacts", { runId: run.id, error }));
   await emit({ type: "done", output });
   await closeOut(run, root, { outcome: "completed", output, errorMessage: null });
   return "finished";
