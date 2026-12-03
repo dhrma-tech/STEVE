@@ -18,7 +18,7 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = describeSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Company description is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Company description is invalid.", 422, parsed.error.flatten());
     }
 
     await prisma.organization.update({

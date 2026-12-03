@@ -226,7 +226,7 @@ export async function appendEvent(runId: string, event: AgentEvent): Promise<num
     });
     await tx.runEvent.create({ data: { runId, seq, type, payloadJson: JSON.stringify(stored) } });
     return seq;
-  });
+  }, { maxWait: 15_000, timeout: 15_000 }); // many writers on one run queue on its row lock
   notify(runId);
   return eventSeq;
 }

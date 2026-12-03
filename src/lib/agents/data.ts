@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api/responses";
 import { requireOrgAdmin, requireOrgMember, requireOrgWriter } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 import { startAgentRun } from "@/lib/agents/run-service";
-import { agentSkillCatalog, normalizeSkillKeys, skillsForDepartment } from "@/data/agents";
+import { agentSkillCatalog, normalizeSkillKeys, skillsForDepartment } from "@/server/catalog/agents";
 
 const json = (value: unknown) => JSON.stringify(value);
 

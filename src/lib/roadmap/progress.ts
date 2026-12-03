@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db/client";
-import type { RoadmapStatus } from "@/data/roadmap";
+import type { RoadmapStatus } from "@/server/catalog/roadmap";
 
 /**
  * Roadmap progress without the request layer (no auth), so background work such as a finished plan can complete

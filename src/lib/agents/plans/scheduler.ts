@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { publishOrgEvent } from "@/lib/automations/channels";
 import type { Plan, PlanNode, Run } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
@@ -541,7 +542,7 @@ async function finishPlan(plan: PlanWithNodes, report: string | null) {
   // Finishing the plan finishes the roadmap item it was launched for, and unlocks what depends on it.
   if (outcome === "completed" && plan.roadmapItemId) {
     await markRoadmapItemComplete(plan.organizationId, plan.roadmapItemId).catch((error) =>
-      console.error(`[plans] could not complete roadmap item ${plan.roadmapItemId}:`, error)
+      log.error("could not complete roadmap item", { planId: plan.id, roadmapItemId: plan.roadmapItemId, error })
     );
   }
 }

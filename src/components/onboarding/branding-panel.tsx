@@ -1,3 +1,4 @@
+ 
 "use client";
 
 import * as React from "react";
@@ -146,12 +147,12 @@ export function BrandingPanel({ orgId, orgName }: { orgId: string; orgName: stri
   }, []);
 
   // Auto-generate names on mount
-  React.useEffect(() => { void generateNames(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { void generateNames(); }, []);  
 
   // Auto-generate palettes when colors step is reached
   React.useEffect(() => {
     if (step === 2 && !paletteSuggestions) void generateColors();
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [step]);  
 
   async function callBranding(phase: "names" | "colors", extra?: Record<string, string>) {
     const res = await fetch(`/api/orgs/${orgId}/branding`, {

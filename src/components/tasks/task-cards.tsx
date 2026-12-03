@@ -5,7 +5,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Stagger, StaggerItem } from "@/components/motion/stagger";
 import type { TaskSummary, TaskWorkspacePayload } from "@/components/tasks/types";
-import { taskTypeLabel } from "@/data/tasks";
+import { taskTypeLabel } from "@/server/catalog/tasks";
 import { cn } from "@/lib/utils/cn";
 
 export function TaskList({

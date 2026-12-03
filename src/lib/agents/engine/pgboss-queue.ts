@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { randomUUID } from "node:crypto";
 import { PgBoss } from "pg-boss";
 import type { ClaimedJob, JobInput, JobQueue } from "./queue";
@@ -48,7 +49,7 @@ export class PgBossJobQueue implements JobQueue {
 
   constructor(options: PgBossQueueOptions) {
     this.boss = new PgBoss({ connectionString: options.connectionString, schema: options.schema ?? "pgboss", max: 5 });
-    this.boss.on("error", (error) => console.error("[pg-boss]", error));
+    this.boss.on("error", (error) => log.error("pg-boss error", { error }));
     this.maxAttempts = options.maxAttempts ?? 5;
     this.types = new Set(options.types ?? ["run.advance"]);
   }

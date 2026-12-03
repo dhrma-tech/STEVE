@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskDetail } from "@/components/tasks/types";
-import { taskStatusOptions, taskTypeLabel } from "@/data/tasks";
+import { taskStatusOptions, taskTypeLabel } from "@/server/catalog/tasks";
 
 type ApiPayload<T> = { data?: T; error?: { message: string } };
 

@@ -38,7 +38,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const parsed = patchOrgSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Organization update is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Organization update is invalid.", 422, parsed.error.flatten());
     }
 
     const organization = await prisma.organization.update({

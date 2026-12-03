@@ -1088,7 +1088,7 @@ async function closeOut(run: Run, root: Run, result: { outcome: "completed" | "f
   // What the run produced becomes searchable, and its findings are proposed to memory. Never fails the run.
   await captureRunLearning(fresh);
   // A briefing run hands its text (or, if it failed, the records-only version) to its briefing.
-  await finishBriefingForRun(fresh).catch((error) => console.error(`[briefings] run ${run.id}:`, error));
+  await finishBriefingForRun(fresh).catch((error) => log.error("briefing close-out failed", { runId: run.id, error }));
   if (run.parentRunId) await enqueueAdvance(run.parentRunId);
   // People and outside tools hear about work they started finishing (planning, review and briefing runs report
   // through their plan or briefing instead).

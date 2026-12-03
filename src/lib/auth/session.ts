@@ -51,7 +51,8 @@ export class ForbiddenError extends Error {
 }
 
 export async function getSession(): Promise<SessionShape> {
-  const userId = await readSessionUserId();
+  const payload = await readSessionPayload();
+  const userId = payload?.userId ?? null;
 
   if (!userId) {
     return { user: null, organizations: [], activeOrgId: null };
@@ -67,7 +68,8 @@ export async function getSession(): Promise<SessionShape> {
     }
   });
 
-  if (!user) {
+  // A cookie issued before the user signed out everywhere no longer counts.
+  if (!user || (user.sessionsValidAfter && payload!.issuedAt < user.sessionsValidAfter.getTime())) {
     return { user: null, organizations: [], activeOrgId: null };
   }
 
@@ -163,20 +165,24 @@ export async function clearSessionCookie() {
   });
 }
 
-async function readSessionUserId() {
+async function readSessionPayload(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const value = cookieStore.get(sessionCookieName)?.value;
-  const payload = value ? verifyPayload(value) : null;
-  return payload?.userId ?? null;
+  return value ? verifyPayload(value) : null;
 }
 
-function signPayload(payload: SessionPayload) {
+/** End every session the user has: cookies issued before now stop working on every device. */
+export async function revokeUserSessions(userId: string) {
+  await prisma.user.update({ where: { id: userId }, data: { sessionsValidAfter: new Date() } });
+}
+
+export function signPayload(payload: SessionPayload) {
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
   const signature = signatureFor(encoded);
   return `${encoded}.${signature}`;
 }
 
-function verifyPayload(value: string): SessionPayload | null {
+export function verifyPayload(value: string): SessionPayload | null {
   const [encoded, signature] = value.split(".");
 
   if (!encoded || !signature) {
@@ -194,6 +200,10 @@ function verifyPayload(value: string): SessionPayload | null {
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as SessionPayload;
     if (!payload.userId || typeof payload.issuedAt !== "number") {
+      return null;
+    }
+    // The browser's cookie expiry is advisory (a copied cookie keeps working); the issue time is signed, so enforce it.
+    if (Date.now() - payload.issuedAt > maxAgeSeconds * 1000 || payload.issuedAt > Date.now() + 60_000) {
       return null;
     }
     return payload;

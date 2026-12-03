@@ -6,7 +6,7 @@ import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AgentPulseDot } from "@/components/motion/animated-list";
 import { Stagger, StaggerItem } from "@/components/motion/stagger";
-import { agentModelOptions } from "@/data/agents";
+import { agentModelOptions } from "@/server/catalog/agents";
 import type { AgentSummary } from "@/components/agents/types";
 import { cn } from "@/lib/utils/cn";
 

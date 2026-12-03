@@ -41,7 +41,7 @@ export async function PUT(request: Request) {
     const parsed = profileSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Personal onboarding input is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Personal onboarding input is invalid.", 422, parsed.error.flatten());
     }
 
     const updated = await prisma.user.update({
@@ -83,7 +83,7 @@ export async function PATCH(request: Request) {
     const parsed = profileProgressSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Personal onboarding progress is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Personal onboarding progress is invalid.", 422, parsed.error.flatten());
     }
 
     const updated = await prisma.user.update({

@@ -18,7 +18,7 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = approveSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Brand kit approval input is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Brand kit approval input is invalid.", 422, parsed.error.flatten());
     }
 
     return dataResponse(await approveBrandKit({ organizationId: orgId, userId: user.id, ...parsed.data }));

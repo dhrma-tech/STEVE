@@ -1,5 +1,5 @@
-import { getDepartmentVisual, initialDepartmentContext } from "@/data/departments";
-import { roadmapDependencyPairs } from "@/data/roadmap";
+import { getDepartmentVisual, initialDepartmentContext } from "@/server/catalog/departments";
+import { roadmapDependencyPairs } from "@/server/catalog/roadmap";
 import { prisma } from "@/lib/db/client";
 import { departmentDefinitions, integrationProviders, roadmapDefinitions } from "@/lib/onboarding/definitions";
 

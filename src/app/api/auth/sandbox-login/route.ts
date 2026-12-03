@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const parsed = sandboxLoginSchema.safeParse(body);
 
   if (!parsed.success) {
-    return errorResponse("VALIDATION_ERROR", "Sandbox login input is invalid.", 400, parsed.error.flatten());
+    return errorResponse("VALIDATION_ERROR", "Sandbox login input is invalid.", 422, parsed.error.flatten());
   }
 
   const user = await findOrCreateSandboxUser(parsed.data);

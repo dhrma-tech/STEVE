@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- legacy UI, deleted in Phase B0 */
 "use client";
 
 import * as React from "react";

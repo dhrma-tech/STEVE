@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import type { Prisma } from "@prisma/client";
 import { errorResponse } from "@/lib/api/responses";
 import { requireOrgMember, requireOrgWriter } from "@/lib/auth/session";
@@ -16,7 +17,7 @@ import {
   type TaskStatusValue,
   type TaskTypeValue,
   type TaskViewValue
-} from "@/data/tasks";
+} from "@/server/catalog/tasks";
 
 const json = (value: unknown) => JSON.stringify(value);
 
@@ -580,14 +581,14 @@ export async function reviewTaskApproval({
         if (agent) {
           const session = await startAgentRun({ orgId, taskId, agentId: agent.id });
           if (session) {
-            console.log(`Auto-started agent session ${session.id} for task ${taskId} after approval`);
+            log.info("auto-started agent after approval", { sessionId: session.id, taskId });
           }
         } else {
-          console.log(`No agent available for auto-start after approval of task ${taskId}`);
+          log.warn("no agent available for auto-start after approval", { taskId });
         }
       }
     } catch (err) {
-      console.log(`Auto-start agent session failed for task ${taskId} after approval:`, err);
+      log.error("auto-start after approval failed", { taskId, error: err });
     }
   }
 

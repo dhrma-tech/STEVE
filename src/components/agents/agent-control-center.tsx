@@ -11,7 +11,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Input } from "@/components/ui/input";
 import { LoadingState } from "@/components/ui/loading-state";
 import { SelectField } from "@/components/ui/select";
-import { agentStatusOptions } from "@/data/agents";
+import { agentStatusOptions } from "@/server/catalog/agents";
 
 type ApiPayload<T> = { data?: T; error?: { message: string } };
 

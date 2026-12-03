@@ -11,7 +11,7 @@ import {
   roadmapStatusMeta,
   roadmapWorkTypeMeta,
   workTypeFor
-} from "@/data/roadmap";
+} from "@/server/catalog/roadmap";
 
 const json = (value: unknown) => JSON.stringify(value);
 

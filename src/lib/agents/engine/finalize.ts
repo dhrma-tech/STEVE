@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { maybeExtractAndSaveBrandKit } from "../prompt";
 import type { RunBudget } from "../policy/limits";
@@ -118,6 +119,6 @@ export async function recordTreeUsage(root: Run, budget: RunBudget) {
       }
     });
   } catch (error) {
-    console.error(`[engine] could not record usage for session ${root.sessionId}:`, error);
+    log.error("could not record run usage", { sessionId: root.sessionId, runId: root.id, error });
   }
 }

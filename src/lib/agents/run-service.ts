@@ -150,7 +150,7 @@ async function assertOrgMayRun(orgId: string, agentId: string) {
     throw new AppError(
       `This organization has used its daily agent budget (${spent}¢ of ${cap}¢). Raise the limit in agent settings or try again tomorrow.`,
       429,
-      "INTERNAL"
+      "BUDGET_EXCEEDED"
     );
   }
 
@@ -166,7 +166,7 @@ async function assertOrgMayRun(orgId: string, agentId: string) {
     throw new AppError(
       `${agent?.name ?? "This agent"} has used its daily budget (${agentSpent}¢ of ${agentDailyBudgetCents}¢). Raise it in Agent controls or try again tomorrow.`,
       429,
-      "INTERNAL"
+      "BUDGET_EXCEEDED"
     );
   }
   const departmentSpent = agent ? (today.byDepartment.get(agent.department.id) ?? 0) : 0;
@@ -174,7 +174,7 @@ async function assertOrgMayRun(orgId: string, agentId: string) {
     throw new AppError(
       `The ${agent?.department.name ?? ""} department has used its daily budget (${departmentSpent}¢ of ${departmentCap}¢). Raise it in Agent controls or try again tomorrow.`,
       429,
-      "INTERNAL"
+      "BUDGET_EXCEEDED"
     );
   }
 }

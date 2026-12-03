@@ -42,7 +42,7 @@ export async function PUT(request: Request, context: RouteContext) {
     const parsed = viewStateSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Canvas view state is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Canvas view state is invalid.", 422, parsed.error.flatten());
     }
 
     const state = await prisma.canvasViewState.upsert({

@@ -5,6 +5,10 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // Fail fast on a broken configuration: throws in production with every problem listed, warns elsewhere.
+  const { checkEnv } = await import("@/lib/config/env");
+  checkEnv();
+
   const mode = (process.env.AGENT_WORKER ?? "inline").toLowerCase();
   if (mode !== "inline") return;
 

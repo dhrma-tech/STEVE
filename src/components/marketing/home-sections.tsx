@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars, @next/next/no-img-element -- legacy UI, deleted in Phase B0 */
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { footerLinks } from "@/data/marketing-content";

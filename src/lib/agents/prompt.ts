@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 
 const json = (value: unknown) => JSON.stringify(value);
@@ -200,14 +201,14 @@ export async function maybeExtractAndSaveBrandKit(
     // Find the last occurrence of "companyName" then walk back to its opening brace
     const keyIdx = aiOutput.lastIndexOf('"companyName"');
     if (keyIdx === -1) {
-      console.log(`Brand Kit extraction failed for session ${sessionId}: "companyName" key not found`);
+      log.warn("brand kit extraction failed", { sessionId, reason: "companyName key not found" });
       return;
     }
 
     let braceStart = keyIdx;
     while (braceStart > 0 && aiOutput[braceStart] !== "{") braceStart--;
     if (aiOutput[braceStart] !== "{") {
-      console.log(`Brand Kit extraction failed for session ${sessionId}: opening brace not found`);
+      log.warn("brand kit extraction failed", { sessionId, reason: "opening brace not found" });
       return;
     }
 
@@ -222,7 +223,7 @@ export async function maybeExtractAndSaveBrandKit(
       }
     }
     if (braceEnd === -1) {
-      console.log(`Brand Kit extraction failed for session ${sessionId}: closing brace not found`);
+      log.warn("brand kit extraction failed", { sessionId, reason: "closing brace not found" });
       return;
     }
 
@@ -238,7 +239,7 @@ export async function maybeExtractAndSaveBrandKit(
       !parsed.colors.primary.startsWith("#") ||
       typeof parsed.typography?.heading !== "string"
     ) {
-      console.log(`Brand Kit extraction failed for session ${sessionId}: required fields missing or invalid`);
+      log.warn("brand kit extraction failed", { sessionId, reason: "required fields missing or invalid" });
       return;
     }
 
@@ -266,9 +267,9 @@ export async function maybeExtractAndSaveBrandKit(
       });
     }
 
-    console.log(`Brand Kit.json saved for org ${orgId}`);
+    log.info("brand kit saved", { orgId, sessionId });
   } catch (err) {
-    console.log(`Brand Kit extraction failed for session ${sessionId}:`, err);
+    log.warn("brand kit extraction failed", { sessionId, error: err });
   }
 }
 

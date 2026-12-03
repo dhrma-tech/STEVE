@@ -20,6 +20,8 @@ model User {
   companyStage            String?
   lastOrgSlug             String?
   isSandbox               Boolean                  @default(true)
+  /// Session cookies issued before this moment are rejected (sign out everywhere).
+  sessionsValidAfter      DateTime?
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   deletedAt               DateTime?
@@ -91,6 +93,7 @@ model Organization {
   inboundEvents           InboundEvent[]
   notificationChannels    NotificationChannel[]
   apiKeys                 ApiKey[]
+  artifacts               Artifact[]
 
   @@index([status])
   @@index([currentPlan])
@@ -144,6 +147,12 @@ model Department {
   contextJson      String?
   /// Most this department's agents may spend per day, in cents (their own runs' spend). Null: no department cap.
   dailyBudgetCents Int?
+  /// Model tier for this department's agents when an agent is not pinned (triage | worker | planner). Null: by run kind.
+  modelTier        String?
+  /// output_config.effort for this department's runs (low | medium | high | xhigh | max). Null: the tier's effort.
+  effort           String?
+  /// Model turns one agent may take in a run. Null: 20.
+  maxTurns         Int?
   sortOrder        Int
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
@@ -372,6 +381,8 @@ model File {
   visibility       String
   currentVersionId String?
   metadataJson     String?
+  /// Text body of the current version (documents, code, markdown, JSON, CSV), up to 1 MB. Null for binary files.
+  contentText      String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   archivedAt       DateTime?
@@ -395,6 +406,7 @@ model FileVersion {
   storageKey      String
   sizeBytes       Int      @default(0)
   checksum        String?
+  contentText     String?
   createdByUserId String?
   createdAt       DateTime @default(now())
   createdBy       User?    @relation(fields: [createdByUserId], references: [id])
@@ -828,6 +840,8 @@ model Run {
 
   @@unique([parentRunId, parentSlotId])
   @@index([organizationId, status])
+  @@index([organizationId, parentRunId, createdAt])
+  @@index([organizationId, updatedAt])
   @@index([rootRunId])
   @@index([planId])
   @@index([status, updatedAt])
@@ -1123,4 +1137,45 @@ model WorkerHeartbeat {
   /// Last sweep stats and process info, as JSON.
   infoJson   String   @default("{}")
   startedAt  DateTime @default(now())
+}
+
+/// A typed output of agent work that a person can open and review: a document or file the agent wrote, its final
+/// report, or an outside result it handed back (PR, deployment, post, email, record).
+model Artifact {
+  id               String       @id @default(cuid())
+  organizationId   String
+  /// document | file | report | link | pr | deployment | post | email | record | task
+  kind             String
+  title            String
+  summary          String?
+  /// External reference (URL, PR link, deployment id) or a workspace path.
+  ref              String?
+  fileId           String?
+  runId            String?
+  rootRunId        String?
+  taskId           String?
+  planId           String?
+  departmentId     String?
+  agentId          String?
+  /// pending_review | accepted | changes_requested | not_required
+  reviewStatus     String       @default("pending_review")
+  reviewNote       String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+  /// The run started to address "request changes".
+  followUpRunId    String?
+  /// Keeps re-registration idempotent (one artifact per file per run, one report per run, ...).
+  dedupeKey        String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, dedupeKey])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, reviewStatus, createdAt])
+  @@index([organizationId, departmentId, createdAt])
+  @@index([runId])
+  @@index([rootRunId])
+  @@index([planId])
+  @@index([fileId])
 }

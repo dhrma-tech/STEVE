@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
 import type { AgentDetail, AgentWorkspacePayload } from "@/components/agents/types";
-import { agentModelOptions } from "@/data/agents";
+import { agentModelOptions } from "@/server/catalog/agents";
 import { PermissionModeSelector } from "@/components/agents/permission-mode-selector";
 import { PromptTextarea } from "@/components/agents/prompt-textarea";
 import { cn } from "@/lib/utils/cn";

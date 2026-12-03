@@ -18,7 +18,7 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = vibeSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Design vibe is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Design vibe is invalid.", 422, parsed.error.flatten());
     }
 
     return dataResponse(await saveDesignVibe({ organizationId: orgId, userId: user.id, vibe: parsed.data.vibe }));

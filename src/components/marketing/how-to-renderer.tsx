@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- legacy UI, deleted in Phase B0 */
 "use client";
 
 import * as React from "react";

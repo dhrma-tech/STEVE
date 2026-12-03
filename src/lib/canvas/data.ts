@@ -1,4 +1,4 @@
-import { getDepartmentVisual, resolveDepartmentCoverAsset } from "@/data/departments";
+import { getDepartmentVisual, resolveDepartmentCoverAsset } from "@/server/catalog/departments";
 import { requireOrgMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
 

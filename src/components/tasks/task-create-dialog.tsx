@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unused-vars -- legacy UI, deleted in Phase B0 */
 "use client";
 
 import * as React from "react";
@@ -9,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { TaskCatalog, TaskDetail, TaskWorkspacePayload } from "@/components/tasks/types";
-import { appTargetOptions, autoAssignOptions, executeModeOptions, priorityOptions, taskTypeOptions } from "@/data/tasks";
+import { appTargetOptions, autoAssignOptions, executeModeOptions, priorityOptions, taskTypeOptions } from "@/server/catalog/tasks";
 
 type ApiPayload<T> = { data?: T; error?: { message: string } };
 

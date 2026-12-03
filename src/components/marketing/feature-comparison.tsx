@@ -1,5 +1,5 @@
 import { Check, Minus } from "lucide-react";
-import { featureComparison } from "@/data/pricing";
+import { featureComparison } from "@/server/catalog/pricing";
 import { Card } from "@/components/ui/card";
 
 export function FeatureComparison() {

@@ -32,13 +32,13 @@ export async function POST(request: Request, context: RouteContext) {
       const body = await request.json().catch(() => null);
       const parsed = jsonSchema.safeParse(body);
       if (!parsed.success) {
-        return errorResponse("VALIDATION_ERROR", "Design references input is invalid.", 400, parsed.error.flatten());
+        return errorResponse("VALIDATION_ERROR", "Design references input is invalid.", 422, parsed.error.flatten());
       }
       payload = parsed.data;
     }
 
     if (payload.files.length > 6 || payload.files.some((file) => !allowedTypes.has(file.type))) {
-      return errorResponse("VALIDATION_ERROR", "Upload up to 6 PNG, JPG, or WebP references.", 400);
+      return errorResponse("VALIDATION_ERROR", "Upload up to 6 PNG, JPG, or WebP references.", 422);
     }
 
     return dataResponse(await saveDesignReferences({ organizationId: orgId, userId: user.id, ...payload }));

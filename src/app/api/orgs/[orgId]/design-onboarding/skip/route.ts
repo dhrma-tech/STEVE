@@ -17,7 +17,7 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = skipSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Skipping design setup requires explicit confirmation.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Skipping design setup requires explicit confirmation.", 422, parsed.error.flatten());
     }
 
     return dataResponse(await skipDesignOnboarding({ organizationId: orgId }));

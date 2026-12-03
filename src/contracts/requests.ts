@@ -1,0 +1,103 @@
+import { z } from "zod";
+import { paginationQuerySchema } from "./common";
+import { artifactKindSchema, artifactReviewStatusSchema, departmentSlugSchema, effortSchema, modelTierSchema, runKindSchema, runStatusSchema } from "./domain";
+
+/** Request bodies and query strings of the core API. Route handlers validate with exactly these schemas. */
+
+const text = (max: number) => z.string().trim().min(1).max(max);
+
+// Auth and companies
+export const guestSignInRequest = z.object({ name: z.string().trim().min(1).max(80).optional(), email: z.string().trim().email().optional() });
+export const logoutRequest = z.object({ everywhere: z.boolean().default(false) });
+export const createCompanyRequest = z.object({ name: z.string().trim().min(2).max(80), description: z.string().trim().max(2500).optional() });
+export const updateCompanyRequest = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  description: z.string().trim().max(2500).nullable().optional(),
+  stage: z.enum(["idea", "pre-launch", "launched", "revenue", "scaling"]).nullable().optional()
+});
+/** One call to go from a named company to eight working departments and a written business plan. */
+export const setupCompanyRequest = z.object({
+  description: z.string().trim().min(20).max(2500),
+  customer: z.string().trim().max(300).optional(),
+  problem: z.string().trim().max(600).optional(),
+  monetization: z.string().trim().max(300).optional(),
+  stage: z.enum(["idea", "pre-launch", "launched", "revenue", "scaling"]).optional()
+});
+
+// Departments and agents
+export const updateDepartmentRequest = z.object({
+  modelTier: modelTierSchema.nullable().optional(),
+  effort: effortSchema.nullable().optional(),
+  maxTurns: z.number().int().min(1).max(60).nullable().optional(),
+  dailyBudgetCents: z.number().int().min(0).max(1_000_000).nullable().optional()
+});
+
+// Runs
+export const startRunRequest = z
+  .object({
+    instruction: text(8000),
+    agentId: z.string().min(1).optional(),
+    department: departmentSlugSchema.optional(),
+    title: z.string().trim().max(180).optional()
+  })
+  .refine((value) => !!value.agentId || !!value.department, { message: "Give an agentId or a department.", path: ["department"] });
+export const listRunsQuery = paginationQuerySchema.extend({
+  status: z.union([runStatusSchema, z.array(runStatusSchema)]).optional(),
+  /** active = queued, running or waiting · finished = completed, failed or cancelled. */
+  state: z.enum(["active", "finished"]).optional(),
+  kind: z.union([runKindSchema, z.array(runKindSchema)]).optional(),
+  department: departmentSlugSchema.optional(),
+  agentId: z.string().min(1).optional(),
+  planId: z.string().min(1).optional(),
+  /** Only top-level runs (default true). */
+  rootOnly: z.enum(["true", "false"]).default("true")
+});
+export const runEventsQuery = z.object({
+  after: z.coerce.number().int().min(0).default(0),
+  limit: z.coerce.number().int().min(1).max(1000).default(500)
+});
+export const retryRunRequest = z.object({ message: z.string().trim().max(8000).optional() });
+export const runCommentRequest = z.object({ body: text(4000) });
+
+// Approvals and questions
+export const decideApprovalRequest = z.object({
+  action: z.enum(["approve", "deny"]),
+  /** once: this call · run: later calls of this tool in this run · always: this agent from now on (admins). */
+  scope: z.enum(["once", "run", "always"]).default("once"),
+  editedInput: z.record(z.string(), z.unknown()).nullable().optional(),
+  note: z.string().trim().max(500).optional()
+});
+export const answerQuestionRequest = z.object({ answer: text(4000) });
+
+// Plans
+export const createPlanRequest = z.object({ goal: text(2000), autoApprove: z.boolean().default(false) });
+
+// Artifacts
+export const listArtifactsQuery = paginationQuerySchema.extend({
+  reviewStatus: artifactReviewStatusSchema.optional(),
+  kind: artifactKindSchema.optional(),
+  department: departmentSlugSchema.optional(),
+  runId: z.string().min(1).optional(),
+  planId: z.string().min(1).optional(),
+  q: z.string().trim().max(200).optional()
+});
+export const reviewArtifactRequest = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("accept"), note: z.string().trim().max(2000).optional() }),
+  /** Starts a follow-up run for the same agent with the feedback. */
+  z.object({ decision: z.literal("request_changes"), note: text(4000) })
+]);
+
+// Chat
+export const createThreadRequest = z.object({ title: z.string().trim().max(120).optional() });
+export const sendMessageRequest = z.object({ body: text(8000) });
+
+// Usage
+export const usageQuery = z.object({ days: z.coerce.number().int().min(1).max(90).default(30) });
+
+export type StartRunRequest = z.infer<typeof startRunRequest>;
+export type ListRunsQuery = z.input<typeof listRunsQuery>;
+export type ReviewArtifactRequest = z.infer<typeof reviewArtifactRequest>;
+export type DecideApprovalRequest = z.input<typeof decideApprovalRequest>;
+export type SetupCompanyRequest = z.infer<typeof setupCompanyRequest>;
+export type UpdateDepartmentRequest = z.infer<typeof updateDepartmentRequest>;
+export type ListArtifactsQuery = z.input<typeof listArtifactsQuery>;

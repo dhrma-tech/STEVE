@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     const parsed = submitSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Invalid onboarding submission.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Invalid onboarding submission.", 422, parsed.error.flatten());
     }
 
     const { preferredName, technicalExperience, primaryRole, companyStage, companyName } = parsed.data;

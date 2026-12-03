@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { LoadingState } from "@/components/ui/loading-state";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { SelectField } from "@/components/ui/select";
-import { appTargetOptions, taskStatusOptions, taskTypeOptions, taskViewOptions, type TaskViewValue } from "@/data/tasks";
+import { appTargetOptions, taskStatusOptions, taskTypeOptions, taskViewOptions, type TaskViewValue } from "@/server/catalog/tasks";
 
 type ApiPayload<T> = { data?: T; error?: { message: string } };
 

@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const parsed = createOrgSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Organization name is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Organization name is invalid.", 422, parsed.error.flatten());
     }
 
     const slug = await uniqueSlug(parsed.data.name);

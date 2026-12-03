@@ -3,7 +3,7 @@
 import { FileText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getDepartmentVisual } from "@/data/departments";
+import { getDepartmentVisual } from "@/server/catalog/departments";
 
 type DepartmentContextTabsProps = {
   slug: string;

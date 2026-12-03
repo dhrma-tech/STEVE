@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { getDepartmentVisual, initialDepartmentContext } from "../src/data/departments";
-import { roadmapDependencyPairs } from "../src/data/roadmap";
+import { getDepartmentVisual, initialDepartmentContext } from "../src/server/catalog/departments";
+import { roadmapDependencyPairs } from "../src/server/catalog/roadmap";
 import { databaseUrl } from "../src/lib/db/url";
 
 const adapter = new PrismaPg({ connectionString: databaseUrl() });

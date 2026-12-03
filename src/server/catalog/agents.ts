@@ -1,4 +1,4 @@
-import { departmentVisuals } from "@/data/departments";
+import { departmentVisuals } from "@/server/catalog/departments";
 
 export const agentStatusOptions = [
   { value: "idle", label: "Idle" },

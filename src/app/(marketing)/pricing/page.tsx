@@ -1,7 +1,7 @@
 import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { pricingFaq, pricingPlans } from "@/data/pricing";
+import { pricingFaq, pricingPlans } from "@/server/catalog/pricing";
 import { FeatureComparison } from "@/components/marketing/feature-comparison";
 import { PricingCalculator } from "@/components/marketing/pricing-calculator";
 import {

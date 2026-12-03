@@ -26,11 +26,11 @@ export async function POST(request: Request, context: RouteContext) {
     const parsed = answerSchema.safeParse(body);
 
     if (!parsed.success) {
-      return errorResponse("VALIDATION_ERROR", "Question answer is invalid.", 400, parsed.error.flatten());
+      return errorResponse("VALIDATION_ERROR", "Question answer is invalid.", 422, parsed.error.flatten());
     }
 
     if (!parsed.data.selectedOption && !parsed.data.freeText) {
-      return errorResponse("VALIDATION_ERROR", "Select an option or write a free-text answer.", 400);
+      return errorResponse("VALIDATION_ERROR", "Select an option or write a free-text answer.", 422);
     }
 
     const recommendedOption = question.options.find((option) => option.recommended)?.id ?? question.options[0]?.id;

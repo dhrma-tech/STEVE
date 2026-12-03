@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { getEmailConfig } from "@/lib/agents/tools/email";
 import { appUrl, createOneTapToken, oneTapUrl } from "@/lib/agents/policy/one-tap";
@@ -42,7 +43,7 @@ export async function sendEmail(params: { orgId: string; to: string; subject: st
     if (!response.ok) throw new Error(`Resend ${response.status}`);
     return true;
   } catch (error) {
-    console.error(`[email] could not send "${params.subject}":`, error);
+    log.error("could not send email", { subject: params.subject, error });
     return false;
   }
 }

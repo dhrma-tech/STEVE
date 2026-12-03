@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import type { PlanId } from "@/data/pricing";
-import { pricingPlans } from "@/data/pricing";
+import type { PlanId } from "@/server/catalog/pricing";
+import { pricingPlans } from "@/server/catalog/pricing";
 import { calculatePricing, type PricingBreakdown } from "@/lib/pricing/calculator";
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";

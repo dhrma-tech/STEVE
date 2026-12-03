@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { publishOrgEvent } from "@/lib/automations/channels";
 import type { Briefing, Run } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
@@ -238,7 +239,7 @@ export async function ensureDailyBriefings(now = new Date()): Promise<number> {
     select: { id: true },
     take: 20
   });
-  for (const org of active) await createBriefing(org.id, "daily", now).catch((error) => console.error(`[briefings] ${org.id}:`, error));
+  for (const org of active) await createBriefing(org.id, "daily", now).catch((error) => log.error("daily briefing failed", { orgId: org.id, error }));
   return active.length;
 }
 

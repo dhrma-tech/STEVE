@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import type { Run } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { parseStoredHandoff } from "@/lib/agents/engine/handoff";
@@ -35,6 +36,6 @@ export async function captureRunLearning(run: Run): Promise<void> {
       });
     }
   } catch (error) {
-    console.error(`[memory] could not capture what run ${run.id} learned:`, error);
+    log.error("could not capture run learning", { runId: run.id, error });
   }
 }

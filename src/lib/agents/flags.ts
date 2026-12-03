@@ -18,7 +18,7 @@ export function isAgentExecutionPaused(env: NodeJS.ProcessEnv = process.env): bo
 
 export class AgentsPausedError extends AppError {
   constructor(message = "Agent execution is paused by an administrator (AGENTS_PAUSED).") {
-    super(message, 503, "INTERNAL");
+    super(message, 503, "AGENTS_PAUSED");
     this.name = "AgentsPausedError";
   }
 }

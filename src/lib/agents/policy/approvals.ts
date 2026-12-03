@@ -1,3 +1,4 @@
+import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { addRunGrant, getRunBySession } from "@/lib/agents/engine/run-store";
 import { isTerminalStatus } from "@/lib/agents/engine/types";
@@ -56,7 +57,7 @@ export async function createApproval(params: {
     }
   });
   // Email the managers one-tap links when email is set up. Never holds up or fails the run.
-  await notifyApprovalRequested(approval).catch((error) => console.error(`[approvals] could not email approval ${approval.id}:`, error));
+  await notifyApprovalRequested(approval).catch((error) => log.error("could not email approval", { approvalId: approval.id, error }));
   await publishOrgEvent(params.orgId, "approval.required", {
     text: `Approval needed (${params.risk}): ${params.summary}`,
     path: `/org/${params.orgId}/mission?tab=approvals`,

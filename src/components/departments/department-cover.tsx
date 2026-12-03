@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/badge";
-import { getDepartmentVisual } from "@/data/departments";
+import { getDepartmentVisual } from "@/server/catalog/departments";
 import { cn } from "@/lib/utils/cn";
 
 type DepartmentCoverProps = {

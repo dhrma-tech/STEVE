@@ -1,4 +1,4 @@
-import type { PlanId } from "@/data/pricing";
+import type { PlanId } from "@/server/catalog/pricing";
 
 export type PricingInput = {
   plan: PlanId;
