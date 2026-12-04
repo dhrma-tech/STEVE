@@ -281,7 +281,7 @@ describe("outbound channels", () => {
     expect(posted).toHaveLength(1);
     const slack = JSON.parse(posted[0]);
     expect(slack.text).toMatch(/Approval needed \(external_write\): Push a\.html/);
-    expect(slack.blocks[1].elements[0].url).toMatch(/mission\?tab=approvals$/);
+    expect(slack.blocks[1].elements[0].url).toMatch(/\/c\/org_test\/inbox$/);
   });
 });
 

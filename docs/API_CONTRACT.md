@@ -105,6 +105,7 @@ agents) · `plan` (Chief of Staff planning) · `plan_node` (a plan step) · `rev
 | `POST /api/orgs/:orgId/approvals/batch` | W · rate `approval` | `{approvalIds: string[1..50]}` | `{approved: string[], skipped: {id, reason}[]}` (comms, spend, destructive are skipped) |
 | `POST /api/orgs/:orgId/agent-questions/:approvalId/answer` | W · rate `approval` | `answerQuestionRequest {answer}` | `{answered: true}` · 409 |
 | `GET /api/orgs/:orgId/agent-questions` | R | — | open questions (legacy shape; use `/approvals`) |
+| `GET /api/approvals/one-tap?token=` | signed one-time token | — | `OneTapPreview` for the confirmation page; reads only; 422 with a message when the link is invalid or expired |
 | `POST /api/approvals/one-tap` | signed one-time token | `{token, action}` | decision result (email links) |
 
 ### Plans (goals)
@@ -181,7 +182,7 @@ Shapes are defined by the zod schemas in each route file and the functions they 
 |---|---|
 | Memory | `GET /api/orgs/:orgId/memory?status&scope&q` → `{memories, scopes}` (R) · `POST` `{scope="org", key, value}` → 201/200 `{memory, replaced}` (W) · `PATCH /memory/:memoryId` `{value?, key?, scope?, approve?}` (W) · `DELETE /memory/:memoryId` (W) |
 | Knowledge | `GET /api/orgs/:orgId/knowledge/search?q&limit` → `{hits}` (R) · `GET /api/orgs/:orgId/search?q&types` → `{groups}` (R, command palette) |
-| Agent policy | `GET /api/orgs/:orgId/settings/agent-policy?agentId` (R) · `PATCH` `{agentId?, departmentId?, agentsPaused?, perRunBudgetCents?, dailyBudgetCents?, autoApprove?, alwaysAsk?}` (A) · `GET /settings/agent-controls` (R) |
+| Agent policy | `GET /api/orgs/:orgId/settings/agent-policy?agentId` (R) · `PATCH` `{agentId?, departmentId?, agentsPaused?, perRunBudgetCents?, dailyBudgetCents?, autoApprove?, alwaysAsk?}` (A) · `GET /settings/agent-controls` (R) · types `AgentPolicyView`, `PolicyRecord`, `UpdateAgentPolicyRequest`; client `api.settings.policy / updatePolicy` |
 | Data settings | `GET/PATCH /api/orgs/:orgId/settings/data` `{retentionDays?: 7\|30\|90\|365\|null, redactPii?}` (A) |
 | Mission metrics | `GET /api/orgs/:orgId/mission` (R, run trees) · `GET /mission/health?days` (R, success rate, p50/p95, cost, cache, approvals wait) |
 | Briefings | `GET /api/orgs/:orgId/briefings` → `{briefings}` (R) · `POST` → 201 `{briefingId, status}` (W) |

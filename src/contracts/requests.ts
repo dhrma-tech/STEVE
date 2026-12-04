@@ -121,3 +121,14 @@ export const updateAgentRequest = z.object({
   skills: z.array(z.enum(["github-repository", "vercel-preview", "postiz-social", "email-outbound", "stripe-billing", "apify-scraping", "monitoring-ops", "supabase-database", "support-inbox"])).optional()
 });
 export type UpdateAgentRequest = z.infer<typeof updateAgentRequest>;
+
+/** PATCH /settings/agent-policy (owners and admins). Without agentId it changes the company-wide policy. */
+export const updateAgentPolicyRequest = z.object({
+  agentId: z.string().trim().min(1).nullable().optional(),
+  agentsPaused: z.boolean().optional(),
+  perRunBudgetCents: z.number().int().min(1).max(100_000).nullable().optional(),
+  dailyBudgetCents: z.number().int().min(1).max(1_000_000).nullable().optional(),
+  autoApprove: z.array(z.string().trim().min(1)).max(50).optional(),
+  alwaysAsk: z.array(z.string().trim().min(1)).max(50).optional()
+});
+export type UpdateAgentPolicyRequest = z.infer<typeof updateAgentPolicyRequest>;

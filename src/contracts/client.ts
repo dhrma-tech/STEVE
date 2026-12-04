@@ -2,6 +2,9 @@ import type { z } from "zod";
 import type { ApiErrorBody, ApiErrorCode, Page } from "./common";
 import type {
   Agent,
+  AgentPolicyView,
+  OneTapPreview,
+  PolicyRecord,
   Approval,
   Artifact,
   ArtifactDetail,
@@ -29,6 +32,7 @@ import type {
   setupCompanyRequest,
   StartRunRequest,
   UpdateAgentRequest,
+  UpdateAgentPolicyRequest,
   updateCompanyRequest,
   UpdateDepartmentRequest
 } from "./requests";
@@ -146,7 +150,9 @@ export function createApiClient(options: ClientOptions = {}) {
       decide: (orgId: string, approvalId: string, body: z.input<typeof decideApprovalRequest>) =>
         post<{ approved: boolean; scopeApplied: string | null }>(`${org(orgId)}/approvals/${approvalId}/decide`, body),
       batchApprove: (orgId: string, approvalIds: string[]) => post<{ approved: string[]; skipped: Array<{ id: string; reason: string }> }>(`${org(orgId)}/approvals/batch`, { approvalIds }),
-      answer: (orgId: string, approvalId: string, answer: string) => post<{ answered: true }>(`${org(orgId)}/agent-questions/${approvalId}/answer`, { answer })
+      answer: (orgId: string, approvalId: string, answer: string) => post<{ answered: true }>(`${org(orgId)}/agent-questions/${approvalId}/answer`, { answer }),
+      oneTapPreview: (token: string) => get<OneTapPreview>("/api/approvals/one-tap", { token }),
+      oneTapRedeem: (token: string) => post<{ approved: boolean; scopeApplied: string | null }>("/api/approvals/one-tap", { token })
     },
     plans: {
       list: (orgId: string) => get<{ plans: PlanSummary[] }>(`${org(orgId)}/plans`),
@@ -162,6 +168,10 @@ export function createApiClient(options: ClientOptions = {}) {
       get: (orgId: string, artifactId: string) => get<ArtifactDetail>(`${org(orgId)}/artifacts/${artifactId}`),
       review: (orgId: string, artifactId: string, body: ReviewArtifactRequest) =>
         post<{ artifact: ArtifactDetail; followUpRunId: string | null }>(`${org(orgId)}/artifacts/${artifactId}/review`, body)
+    },
+    settings: {
+      policy: (orgId: string, agentId?: string) => get<AgentPolicyView>(`${org(orgId)}/settings/agent-policy`, { agentId }),
+      updatePolicy: (orgId: string, body: UpdateAgentPolicyRequest) => patch<PolicyRecord>(`${org(orgId)}/settings/agent-policy`, body)
     },
     conversations: {
       list: (orgId: string) => get<Thread[]>(`${org(orgId)}/conversations`),

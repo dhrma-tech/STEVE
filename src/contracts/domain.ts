@@ -477,3 +477,36 @@ export const overviewSchema = z.object({
   model: z.object({ configured: z.boolean(), provider: z.string() })
 });
 export type Overview = z.infer<typeof overviewSchema>;
+
+// ── Autonomy and budgets (GET/PATCH /api/orgs/:orgId/settings/agent-policy) ────
+
+export const policyRecordSchema = z.object({
+  agentsPaused: z.boolean(),
+  perRunBudgetCents: z.number().int().nullable(),
+  dailyBudgetCents: z.number().int().nullable(),
+  /** Tool names that run without asking (never comms or spend). */
+  autoApprove: z.array(z.string()),
+  /** Tool names that always ask, even in trusted mode. */
+  alwaysAsk: z.array(z.string())
+});
+export type PolicyRecord = z.infer<typeof policyRecordSchema>;
+
+export const agentPolicyViewSchema = z.object({
+  org: policyRecordSchema,
+  agent: policyRecordSchema.nullable(),
+  defaults: z.object({ maxDepth: z.number(), maxSteps: z.number(), maxToolCalls: z.number(), budgetCents: z.number(), dailyBudgetCents: z.number() }),
+  toolRisks: z.record(z.string(), z.string())
+});
+export type AgentPolicyView = z.infer<typeof agentPolicyViewSchema>;
+
+/** GET /api/approvals/one-tap?token= — what an emailed approve/deny link would do (422 with a message if it cannot). */
+export const oneTapPreviewSchema = z.object({
+  approvalId: idSchema,
+  decision: z.enum(["approve", "deny"]),
+  status: z.string(),
+  summary: z.string(),
+  risk: z.string(),
+  agentName: z.string().nullable(),
+  payload: z.record(z.string(), z.unknown())
+});
+export type OneTapPreview = z.infer<typeof oneTapPreviewSchema>;
