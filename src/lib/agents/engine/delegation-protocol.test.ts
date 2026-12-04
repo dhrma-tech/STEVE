@@ -171,7 +171,7 @@ describe("finish_run", () => {
     expect(JSON.stringify(scriptedModel.calls[2]!.messages)).toContain("You ended without calling finish_run");
     const [child] = await childrenOf(run.id);
     expect(child!.status).toBe("completed");
-    expect(parseStoredHandoff(child!.resultJson)).toMatchObject({ status: "done", summary: "Here is the copy.Still just text." });
+    expect(parseStoredHandoff(child!.resultJson)).toMatchObject({ status: "done", summary: "Here is the copy.\n\nStill just text." });
   });
 
   it("a root run may end with finish_run too, and its session shows the handoff", async () => {

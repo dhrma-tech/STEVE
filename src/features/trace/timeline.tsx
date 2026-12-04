@@ -188,12 +188,20 @@ function ToolRow({ item }: { item: Extract<TraceItem, { kind: "tool" }> }) {
   const [open, setOpen] = useState(false);
   const pending = item.success === null;
   const firstArg = Object.values(item.input).find((v) => typeof v === "string") as string | undefined;
+  // Integration tools without credentials record the action instead of performing it (src/lib/integrations/mode.ts).
+  const sandbox = !!item.output && item.output.includes("[sandbox]");
+  const recorded = sandbox && item.output!.includes("Recorded, not sent");
   return (
     <Shell time={item.at} gutter={<Gutter tone={pending ? "accent" : item.success ? "neutral" : "fail"}>{pending ? <Wrench size={11} /> : item.success ? <Check size={11} /> : <X size={11} />}</Gutter>}>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-6 w-full items-center gap-2 text-left">
         <code className={cn("shrink-0 font-mono text-small", item.success === false ? "text-fail" : "text-ink")}>{item.tool}</code>
         {firstArg ? <span className="min-w-0 truncate text-small text-ink-3">{firstArg}</span> : null}
         {pending ? <span className="live-dot ml-1 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-label="Running" /> : null}
+        {sandbox ? (
+          <span className="ml-1 inline-flex h-5 shrink-0 items-center rounded bg-wait-soft px-1.5 text-[0.6875rem] font-medium text-wait">
+            {recorded ? "Sandbox · not sent" : "Sandbox · no live data"}
+          </span>
+        ) : null}
         <ChevronRight size={13} aria-hidden className={cn("ml-auto shrink-0 text-ink-3 transition-transform", open && "rotate-90")} />
       </button>
       {open ? (

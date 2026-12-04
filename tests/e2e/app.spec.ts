@@ -3,11 +3,15 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
+/**
+ * The new UI against a running app: `pnpm db:migrate && pnpm db:seed && pnpm demo`, then `DEMO_MODEL=scripted pnpm dev`
+ * and `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e`. Screenshots go to E2E_SHOTS (default test-results/shots).
+ */
 const SHOTS = process.env.E2E_SHOTS ?? "test-results/shots";
 const EMAIL = process.env.E2E_EMAIL ?? "founder@northwind.demo";
 mkdirSync(SHOTS, { recursive: true });
 
-async function axe(page: Page, label: string) {
+async function settle(page: Page) {
   // Let entrance fades finish: mid-fade text is blended with the background and reads as low contrast.
   await page.evaluate(() =>
     Promise.all(
@@ -17,6 +21,10 @@ async function axe(page: Page, label: string) {
         .map((a) => a.finished.catch(() => undefined))
     )
   );
+}
+
+async function axe(page: Page, label: string) {
+  await settle(page);
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   const serious = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   for (const v of serious) console.log(`[axe] ${label}: ${v.id} (${v.impact}) ${v.nodes.length}× ${v.nodes[0]?.target.join(" ")}`);
@@ -24,7 +32,7 @@ async function axe(page: Page, label: string) {
 }
 
 async function shot(page: Page, name: string) {
-  await page.waitForTimeout(400);
+  await settle(page);
   await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 }
 
@@ -46,6 +54,21 @@ async function signIn(page: Page): Promise<string> {
   return page.url().match(/\/c\/([^/?]+)/)![1]!;
 }
 
+/** Wait until no loading placeholder is left on the page (skeletons, busy regions). */
+async function waitForData(page: Page) {
+  await expect(page.locator("main .skeleton")).toHaveCount(0, { timeout: 20_000 });
+}
+
+/** Press and hold for longer than the hold time, as a person would. */
+async function hold(page: Page, name: RegExp) {
+  const button = page.getByRole("button", { name });
+  await button.scrollIntoViewIfNeeded();
+  await button.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  await page.mouse.up();
+}
+
 test("public pages render and pass axe", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("/");
@@ -54,74 +77,85 @@ test("public pages render and pass axe", async ({ page }) => {
   expect(await axe(page, "landing")).toEqual([]);
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await shot(page, "sign-in-light");
   expect(await axe(page, "sign-in")).toEqual([]);
+  await page.goto("/sign-in?error=github_not_configured");
+  await expect(page.getByText("GitHub sign-in is not set up on this server.")).toBeVisible();
   await page.goto("/c/nope");
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   expect(errors).toEqual([]);
 });
 
-test("every workspace screen renders, in both themes, without errors or serious axe issues", async ({ page }) => {
-  const errors = watchErrors(page);
-  const companyId = await signIn(page);
-  const screens: Array<[string, string, RegExp | string]> = [
-    ["today", `/c/${companyId}`, /Northwind|Needs you/],
-    ["inbox", `/c/${companyId}/inbox`, "Inbox"],
-    ["work", `/c/${companyId}/work`, "Work"],
-    ["plans", `/c/${companyId}/plans`, "Plans"],
-    ["outputs", `/c/${companyId}/outputs?view=all`, "Outputs"],
-    ["canvas", `/c/${companyId}/canvas`, "Canvas"],
-    ["team", `/c/${companyId}/team`, "Team"],
-    ["department", `/c/${companyId}/team/marketing`, "Marketing"],
-    ["cofounder", `/c/${companyId}/cofounder`, "Cofounder"],
-    ["settings", `/c/${companyId}/settings`, "Settings"],
-    ["usage", `/c/${companyId}/settings/usage`, "Usage"]
-  ];
-  const violations: string[] = [];
-  for (const theme of ["light", "dark"] as const) {
+const SCREENS = (id: string): Array<[string, string, RegExp | string]> => [
+  ["today", `/c/${id}`, /Northwind|Needs you/],
+  ["inbox", `/c/${id}/inbox`, "Inbox"],
+  ["work", `/c/${id}/work`, "Work"],
+  ["plans", `/c/${id}/plans`, "Plans"],
+  ["outputs", `/c/${id}/outputs?view=all`, "Outputs"],
+  ["canvas", `/c/${id}/canvas`, "Canvas"],
+  ["team", `/c/${id}/team`, "Team"],
+  ["department", `/c/${id}/team/marketing`, "Marketing"],
+  ["cofounder", `/c/${id}/cofounder`, "Cofounder"],
+  ["settings", `/c/${id}/settings`, "Settings"],
+  ["integrations", `/c/${id}/settings/integrations`, "Integrations"],
+  ["memory", `/c/${id}/settings/memory`, "Memory"],
+  ["usage", `/c/${id}/settings/usage`, "Usage"]
+];
+
+for (const theme of ["light", "dark"] as const) {
+  test(`every workspace screen renders in ${theme} without errors or serious axe issues`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = watchErrors(page);
+    const companyId = await signIn(page);
     await page.evaluate((t) => localStorage.setItem("steve-theme", t), theme);
-    for (const [name, path, heading] of screens) {
+    const violations: string[] = [];
+    for (const [name, path, heading] of SCREENS(companyId)) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toContainText(heading);
-      await page.waitForLoadState("networkidle").catch(() => undefined);
+      await waitForData(page);
       await shot(page, `${name}-${theme}`);
       for (const v of await axe(page, `${name}/${theme}`)) violations.push(`${name}/${theme}: ${v.id}`);
     }
-  }
-  // Open the first run and the first output, if the seed made any.
-  await page.evaluate(() => localStorage.setItem("steve-theme", "light"));
-  await page.goto(`/c/${companyId}/work`);
-  const firstRun = page.locator("main ul li a").first();
-  if (await firstRun.count()) {
-    await firstRun.click();
-    await page.waitForURL(/\/work\/[^/]+$/);
-    await expect(page.getByRole("toolbar", { name: "Filter the trace" })).toBeVisible();
-    await shot(page, "run-light");
-    for (const v of await axe(page, "run")) violations.push(`run: ${v.id}`);
-  }
-  await page.goto(`/c/${companyId}/outputs?view=all`);
-  const firstOutput = page.locator("main ul li a").first();
-  if (await firstOutput.count()) {
-    await firstOutput.click();
-    await page.waitForURL(/\/outputs\/[^/]+$/);
-    await shot(page, "output-light");
-    for (const v of await axe(page, "output")) violations.push(`output: ${v.id}`);
-  }
-  expect(errors).toEqual([]);
-  expect(violations).toEqual([]);
-});
+    if (theme === "light") {
+      // The first run and the first output, opened from their lists.
+      await page.goto(`/c/${companyId}/work`);
+      await page.locator("main ul li a").first().click();
+      await page.waitForURL(/\/work\/[^/]+$/);
+      await expect(page.getByRole("toolbar", { name: "Filter the trace" })).toBeVisible();
+      await shot(page, "run-light");
+      for (const v of await axe(page, "run")) violations.push(`run: ${v.id}`);
+      await page.goto(`/c/${companyId}/outputs?view=all`);
+      await page.locator("main ul li a").first().click();
+      await page.waitForURL(/\/outputs\/[^/]+$/);
+      await shot(page, "output-light");
+      for (const v of await axe(page, "output")) violations.push(`output: ${v.id}`);
+      await page.goto(`/c/${companyId}/plans`);
+      await page.locator("main ul li a").first().click();
+      await page.waitForURL(/\/plans\/[^/]+$/);
+      await shot(page, "plan-light");
+      for (const v of await axe(page, "plan")) violations.push(`plan: ${v.id}`);
+    }
+    expect(errors).toEqual([]);
+    expect(violations).toEqual([]);
+  });
+}
 
-test("phone width: bottom bar, no horizontal scroll", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  const companyId = await signIn(page);
-  for (const path of ["", "/inbox", "/work", "/outputs", "/team", "/plans", "/settings"]) {
-    await page.goto(`/c/${companyId}${path}`);
-    await page.locator("h1").first().waitFor();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow, `horizontal overflow on ${path || "/"}`).toBeLessThanOrEqual(0);
-    await shot(page, `mobile${path.replace(/\//g, "-") || "-today"}`);
-  }
-  await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
-});
+for (const width of [360, 375]) {
+  test(`phone width ${width}px: bottom bar, no horizontal scroll`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const companyId = await signIn(page);
+    for (const path of ["", "/inbox", "/work", "/outputs", "/team", "/plans", "/settings", "/settings/integrations", "/settings/memory", "/cofounder", "/canvas"]) {
+      await page.goto(`/c/${companyId}${path}`);
+      await page.locator("h1").first().waitFor();
+      await waitForData(page);
+      await settle(page);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `horizontal overflow on ${path || "/"}`).toBeLessThanOrEqual(0);
+      if (width === 360) await shot(page, `mobile${path.replace(/\//g, "-") || "-today"}`);
+    }
+    await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
+  });
+}
 
 test("hand off work to a department and watch the trace", async ({ page }) => {
   const errors = watchErrors(page);
@@ -131,10 +165,70 @@ test("hand off work to a department and watch the trace", async ({ page }) => {
   await page.getByRole("button", { name: "Hand off", exact: true }).click();
   await page.waitForURL(new RegExp(`/c/${companyId}/work/[^/]+$`));
   await expect(page.locator("h1")).toContainText("taglines", { ignoreCase: true });
-  // The worker picks it up; the trace fills in live.
   await expect(page.locator("main ol li").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/^(Done|Needs approval|Failed|Waiting on teammates)$/).first()).toBeVisible({ timeout: 90_000 });
   await shot(page, "run-live");
+  expect(errors).toEqual([]);
+});
+
+test("an outside action waits for the founder, who approves it in the Inbox, and it is recorded in sandbox", async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  const companyId = await signIn(page);
+  // 1. Ask Sales to email a prospect: the run parks itself on an approval.
+  await page.getByRole("radio", { name: "Sales" }).click();
+  await page.getByLabel("What should the team do?").fill("Email our first prospect a short intro");
+  await page.getByRole("button", { name: "Hand off", exact: true }).click();
+  await page.waitForURL(new RegExp(`/c/${companyId}/work/[^/]+$`));
+  const runUrl = page.url();
+  await expect(page.getByText("Needs approval").first()).toBeVisible({ timeout: 90_000 });
+  await shot(page, "approval-waiting-run");
+
+  // 2. The Inbox shows it; a single click never sends: it needs a deliberate hold.
+  await page.goto(`/c/${companyId}/inbox`);
+  await expect(page.getByText(/Send an email to ops-lead@prospect\.example/).first()).toBeVisible();
+  await page.getByText(/Send an email to ops-lead@prospect\.example/).first().click();
+  await shot(page, "approval-inbox");
+  expect(await axe(page, "inbox-with-approval")).toEqual([]);
+  await page.getByRole("button", { name: /Hold to approve/ }).click();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("button", { name: /Hold to approve/ })).toBeVisible(); // still waiting
+  await hold(page, /Hold to approve/);
+  await expect(page.getByText(/^Approved: Send an email/).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Nothing needs you.")).toBeVisible();
+
+  // 3. The run carries on and finishes; the send is a labelled sandbox record, not a real email.
+  await page.goto(runUrl);
+  await expect(page.getByText(/^Done$/).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("Sandbox · not sent").first()).toBeVisible();
+  await shot(page, "approval-run-done");
+  await page.goto(`/c/${companyId}/settings/integrations`);
+  await page.getByRole("button", { name: /Email \(Resend\)/ }).click();
+  await expect(page.getByText("Sandbox: not sent").first()).toBeVisible();
+  await shot(page, "integrations-email-open");
+  expect(errors).toEqual([]);
+});
+
+test("the founder accepts a fact an agent learned, and teaches one", async ({ page }) => {
+  const errors = watchErrors(page);
+  const companyId = await signIn(page);
+  await page.goto(`/c/${companyId}/settings/memory`);
+  await expect(page.locator("h1")).toContainText("Memory");
+  const toCheck = page.getByRole("radio", { name: /To check/ });
+  await toCheck.click();
+  const accept = page.getByRole("button", { name: "Accept" }).first();
+  if (await accept.count()) {
+    await accept.click();
+    await expect(page.getByText(/Accepted\. Agents use it/)).toBeVisible();
+  }
+  const key = `e2e-fact-${Date.now()}`;
+  await page.getByLabel("Name").fill(key);
+  await page.getByLabel("Fact").fill("Our launch date is the first Tuesday of next month.");
+  await page.getByRole("button", { name: "Save fact" }).click();
+  await expect(page.getByText(/Saved\. Agents use it/)).toBeVisible();
+  await page.getByRole("radio", { name: /In use/ }).click();
+  await expect(page.getByText(key)).toBeVisible();
+  await shot(page, "memory-in-use");
   expect(errors).toEqual([]);
 });
 
@@ -149,4 +243,20 @@ test("command palette opens with Ctrl+K and navigates", async ({ page }) => {
   await page.keyboard.press("g");
   await page.keyboard.press("i");
   await expect(page).toHaveURL(new RegExp(`/c/${companyId}/inbox`));
+});
+
+test("reduced motion: nothing animates longer than a blink", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const companyId = await signIn(page);
+  for (const path of ["", "/canvas", "/work"]) {
+    await page.goto(`/c/${companyId}${path}`);
+    await page.locator("h1").first().waitFor();
+    const long = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .map((a) => a.effect?.getComputedTiming())
+        .filter((t) => t && (t.iterations === Infinity || Number(t.duration) > 50)).length
+    );
+    expect(long, `animations under reduced motion on ${path || "/"}`).toBe(0);
+  }
 });

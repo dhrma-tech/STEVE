@@ -449,7 +449,8 @@ async function stepModelTurn(ctx: StepContext): Promise<AdvanceResult> {
   });
 
   state.messages.push(turn.assistantMessage);
-  const outputText = run.outputText + turn.text;
+  // Each turn's text is its own paragraph: "…approves it." and "Working on…" must not run together.
+  const outputText = joinTurnText(run.outputText, turn.text);
 
   if (turn.toolCalls.length === 0) {
     state.pending = null;
@@ -477,6 +478,13 @@ async function stepModelTurn(ctx: StepContext): Promise<AdvanceResult> {
   state.pending = turn.toolCalls.map((call) => ({ id: call.id, name: call.name, input: call.input, status: "pending" as const }));
   await saveState(run.id, state, { outputText, turnCount: { increment: 1 } });
   return "more";
+}
+
+/** Append one turn's text to the run's output as a new paragraph (no separator when either side is empty). */
+export function joinTurnText(previous: string, next: string): string {
+  if (!next.trim()) return previous;
+  if (!previous.trim()) return next;
+  return `${previous.trimEnd()}\n\n${next.trimStart()}`;
 }
 
 // ── Tool calls ────────────────────────────────────────────────────────────────
