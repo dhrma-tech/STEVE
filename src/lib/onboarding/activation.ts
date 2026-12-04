@@ -3,7 +3,7 @@ import { getDepartmentVisual, initialDepartmentContext } from "@/server/catalog/
 import { roadmapDependencyPairs } from "@/server/catalog/roadmap";
 import { prisma } from "@/lib/db/client";
 import { charterFor } from "@/server/departments/charters";
-import { departmentDefinitions, integrationProviders, roadmapDefinitions } from "@/lib/onboarding/definitions";
+import { departmentDefinitions, roadmapDefinitions } from "@/lib/onboarding/definitions";
 
 const json = (value: unknown) => JSON.stringify(value);
 
@@ -128,29 +128,7 @@ export async function activateOrganization({
 
   await ensureRoadmapDependencies(organizationId);
 
-  for (const provider of integrationProviders) {
-    await prisma.integration.upsert({
-      where: {
-        organizationId_provider_externalId: {
-          organizationId,
-          provider,
-          externalId: `sandbox-${provider}`
-        }
-      },
-      // Nothing is connected until the founder adds credentials or completes OAuth; tools say "not configured" until then.
-      update: {},
-      create: {
-        organizationId,
-        provider,
-        status: "not_connected",
-        mode: "unconfigured",
-        displayName: provider,
-        externalId: `sandbox-${provider}`,
-        configJson: json({}),
-        lastCheckedAt: new Date()
-      }
-    });
-  }
+  // Integration rows are created on first use (src/lib/integrations/mode.ts); their mode comes from real credentials.
 
   await prisma.billingAccount.upsert({
     where: { organizationId },
