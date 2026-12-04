@@ -2,7 +2,7 @@ import { z } from "zod";
 import { errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
 import { buildChatMessageStream } from "@/lib/chat/streaming";
-import { requireOrgWriter } from "@/lib/auth/session";
+import { requireOrgWriter, requireOrgMember } from "@/lib/auth/session";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 
 const sendMessageSchema = z.object({
@@ -16,6 +16,8 @@ type RouteContext = { params: Promise<{ orgId: string; threadId: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    // Membership first: callers outside the company never learn what the payload should look like.
+    await requireOrgMember((await context.params).orgId);
     const parsed = sendMessageSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return errorResponse("VALIDATION_ERROR", "Chat message payload is invalid.", 422, parsed.error.flatten());

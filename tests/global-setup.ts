@@ -46,7 +46,9 @@ export default async function setup(project: TestProject) {
   if (!adminUrl) {
     dir = mkdtempSync(join(tmpdir(), "steve-pg-"));
     const port = await freePort();
-    cluster = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "postgres", port, persistent: false, onLog: () => undefined });
+    // persistent: true so the library does not delete the directory itself on stop (that throws EBUSY on Windows while
+    // files are still being released); teardown removes it below, best effort.
+    cluster = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true, onLog: () => undefined });
     await cluster.initialise();
     await cluster.start();
     adminUrl = `postgresql://postgres:postgres@localhost:${port}/postgres`;
@@ -63,7 +65,11 @@ export default async function setup(project: TestProject) {
 
   return async () => {
     if (cluster) {
-      await cluster.stop();
+      try {
+        await cluster.stop();
+      } catch (error) {
+        console.warn(`[tests] embedded Postgres did not stop cleanly: ${String(error)}`);
+      }
     } else {
       // A shared server (CI): remove this run's databases.
       const client = new pg.Client({ connectionString: adminUrl });

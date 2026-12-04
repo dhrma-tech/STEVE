@@ -1,3 +1,4 @@
+import { requireOrgMember } from "@/lib/auth/session";
 import { z } from "zod";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
@@ -12,6 +13,8 @@ type RouteContext = { params: Promise<{ orgId: string; taskId: string; approvalI
 
 export async function PATCH(request: Request, context: RouteContext) {
   try {
+    // Membership first: callers outside the company never learn what the payload should look like.
+    await requireOrgMember((await context.params).orgId);
     const parsed = reviewSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return errorResponse("VALIDATION_ERROR", "Approval review payload is invalid.", 422, parsed.error.flatten());

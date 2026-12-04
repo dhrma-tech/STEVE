@@ -31,6 +31,8 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    // Membership first: callers outside the company never learn what the payload should look like.
+    await requireOrgMember((await context.params).orgId);
     const parsed = createAgentSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return errorResponse("VALIDATION_ERROR", "Agent payload is invalid.", 422, parsed.error.flatten());

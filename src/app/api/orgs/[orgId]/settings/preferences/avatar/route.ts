@@ -1,3 +1,4 @@
+import { requireOrgMember } from "@/lib/auth/session";
 import { z } from "zod";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
@@ -14,6 +15,8 @@ type RouteContext = { params: Promise<{ orgId: string }> };
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    // Membership first: callers outside the company never learn what the payload should look like.
+    await requireOrgMember((await context.params).orgId);
     const parsed = avatarSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return errorResponse("VALIDATION_ERROR", "Avatar must be a WebP image under 5MB.", 422, parsed.error.flatten());

@@ -1,34 +1,18 @@
-# STEVE Cofounder Build
+# STEVE
 
-This repository is the Cofounder.co-style product build requested from the four source-note documents. The notes are treated as source of truth; `docs/implementation-plan.md` is the execution law.
+A multi-agent operating system for running a startup: eight AI departments (engineering, marketing, sales, design,
+support, operations, finance, legal) on a durable tool-use engine, coordinated by a Chief of Staff that plans goals,
+and a founder who approves what matters.
 
-## Current Status
-- Phase 0: deep read complete.
-- Phase 1: planning docs complete.
-- Execution Phase 1: project setup in progress.
-
-## Local Setup
+- Backend setup, environment, run, test and deploy: [`docs/BACKEND.md`](docs/BACKEND.md)
+- API contract (the frontend builds only against this): [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md), types in `src/contracts`
+- Current state, gaps and what is stubbed: [`docs/STATUS.md`](docs/STATUS.md)
+- Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md)
 
 ```bash
-pnpm install
-copy .env.example .env
-pnpm db:generate
-pnpm db:migrate
-pnpm db:seed
+pnpm install && cp .env.example .env
+pnpm db:local          # own terminal
+pnpm db:migrate && pnpm db:seed
+pnpm demo              # one goal through all eight departments
 pnpm dev
 ```
-
-## Verification
-
-```bash
-pnpm typecheck
-pnpm lint
-```
-
-## Persistent Build Files
-- `SCRATCHPAD.md`
-- `OPEN-QUESTIONS.md`
-- `DECISIONS.md`
-- `checkpoint-*.md`
-- `docs/`
-

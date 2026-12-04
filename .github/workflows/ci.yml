@@ -37,7 +37,7 @@ jobs:
       - run: pnpm db:generate
       - run: pnpm db:migrate
       - run: pnpm typecheck
-      # Lint errors fail CI. Warnings are tracked as debt.
-      - run: pnpm lint:ci
+      # Lint errors and warnings both fail CI.
+      - run: pnpm lint
       - run: pnpm test
       - run: pnpm build

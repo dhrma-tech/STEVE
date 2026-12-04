@@ -1,7 +1,7 @@
 # STEVE — Status
 
-> Audit: 2026-12-03 (Phase A, Step 1). This file is the honest state of the repo. It is updated at the end of Phase A
-> and again at the end of Phase B. Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
+> Audit: 2026-12-03 (Phase A, Step 1). **Updated at the Phase A exit, 2026-12-03** — see §E for what changed and §D
+> for what is still open. Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
 > describe earlier work and are kept in `docs/archive/` for history only.
 
 Legend for status: **Complete** (runs end to end, tested) · **Partial** (works, with a named gap) · **Stub** (returns
@@ -220,3 +220,48 @@ Optional: everything else in `.env.example`. Missing from `.env.example`: `OLLAM
 **External dependencies (not code):** Anthropic API key for any real agent work; GitHub OAuth app; Stripe, Vercel,
 Supabase, Postiz, Resend, Plain, PostHog, Sentry, Apify, Brave keys per integration. All tools already return a clear
 "not configured" message without them.
+
+---
+
+## E. Phase A result (backend completion)
+
+### Gap list status
+
+| # | Gap | Status |
+|---|---|---|
+| G1 | Agent file tools wrote to the host temp dir | **Closed.** Tools read/write versioned workspace files in Postgres (`src/lib/files/workspace.ts`); writes register artifacts |
+| G2 | No Artifact model | **Closed.** `Artifact` table, registration from files, reports and handoffs; list/detail/review API; request-changes starts a follow-up run |
+| G3 | No shared contract | **Closed.** `src/contracts` (zod, types, typed client) + `docs/API_CONTRACT.md`; a test fails if a route is undocumented |
+| G4 | Build needed a database | **Closed.** Lazy Prisma client; `pnpm build` passes with no `DATABASE_URL` |
+| G5 | Lint warnings | **Closed.** `pnpm lint` exit 0 (legacy UI files carry a file-level disable until deleted in B0) |
+| G6 | Chat was an Ollama stub | **Closed.** `/conversations` streams Claude replies through the adapter with company context; `/run`, `/goal` start work |
+| G7 | Template business plan, fake progress arrays | **Closed.** `POST /setup` writes the plan with the model (template only without a key, labelled); legacy onboarding routes marked for removal |
+| G8 | Billing fabricated usage and Stripe ids | **Closed.** No fabricated rows or ids; plan change is `NOT_CONFIGURED` in production |
+| G9 | No route or e2e tests | **Closed.** Route matrix (every route: 401 / 403 / no 500 on junk), core-route happy paths, runs+artifacts, e2e flow |
+| G10 | Seed exercised no department | **Closed.** `pnpm db:seed` builds the demo startup through the API services; `pnpm demo` runs a goal through all 8 departments (verified: 8/8 steps, 2 reviews passed, 17 artifacts, 21 s with the scripted model) |
+| G11 | Backend imported UI catalogs | **Closed.** Moved to `src/server/catalog`; charters in `src/server/departments` |
+| G12 | Generic department prompts | **Closed.** One charter per department (mission, deliverables with paths, how to work, quality bar) drives every prompt |
+| G13 | Run-centric API and realtime | **Closed.** `GET/POST /runs`, detail with tool calls, events page, run SSE (resume by seq), company activity SSE, `status` and `artifact` events |
+| G14 | Session expiry/revocation | **Closed.** Server-side 30-day max age; logout `everywhere` revokes |
+| G15 | 400 vs 422, validation before auth, leaked 500s | **Closed.** 422 everywhere, membership before parsing (22 routes fixed, verified by the matrix), 500 messages hidden in production |
+| G16 | Env validation | **Closed.** `src/lib/config/env.ts` at server and worker start; `.env.example` complete |
+| G17 | Request ids / console logging | **Closed.** `x-request-id` on every response and error; backend logs structured |
+| G18 | Fake integration/env statuses | **Closed.** Integrations start `not_connected`; env-file status no longer claims a Vercel push |
+| G19 | Per-department model config | **Closed.** `Department.modelTier/effort/maxTurns` applied by the engine (no temperature: rejected by current models) |
+| G20 | Single-shot calls bypassed the adapter | **Closed.** `completeText` uses tiers, retries, circuit breaker, refusal fallback and records usage |
+| G21 | Backend README | **Closed.** `docs/BACKEND.md` |
+| G22–G27 | Blob storage, embeddings, rolling summaries, people as plan owners/invites, live eval run, STEVE subscription billing | **Deferred** (Post-v1 in `docs/BACKEND_PLAN.md`) |
+| G28 | Unused deps / clutter | **Partly closed.** Root clutter archived, `artifacts/` removed. `fluent-ffmpeg`, `@ffmpeg-installer/ffmpeg` stay until B0 removes the UI that ships video assets |
+
+### Still stubbed, mocked or unproven (honest list)
+
+- **No real model has run yet.** Every run in tests and the demo used the scripted model at the HTTP boundary. With
+  `ANTHROPIC_API_KEY` set the same code path calls Claude; prompts, tool use and costs need a live check (`pnpm demo`,
+  `pnpm eval:live`).
+- Scripted-model costs are real prices applied to fixed token counts (1200 in / 300 out per turn): demo spend is illustrative.
+- External tools (GitHub, Vercel, Stripe, Supabase, Postiz, Resend, Plain, PostHog, Sentry, Apify) are real API
+  clients exercised only against stand-ins; each needs credentials to verify live.
+- GitHub OAuth sign-in has never been exercised (no client id/secret).
+- Binary uploads store metadata only (no blob storage); text files up to 1 MB live in Postgres.
+- Legacy UI routes listed in `docs/API_CONTRACT.md` §6 still exist and work against the old shapes until B0.
+- The legacy UI may show errors where it read shapes that changed (runs/:id, departments, agents, approvals, session).

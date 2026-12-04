@@ -1,3 +1,4 @@
+import { requireOrgMember } from "@/lib/auth/session";
 import { z } from "zod";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
@@ -29,6 +30,8 @@ export async function GET(request: Request, context: RouteContext) {
 
 export async function POST(request: Request, context: RouteContext) {
   try {
+    // Membership first: callers outside the company never learn what the payload should look like.
+    await requireOrgMember((await context.params).orgId);
     const parsed = createFolderSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return errorResponse("VALIDATION_ERROR", "Folder payload is invalid.", 422, parsed.error.flatten());
