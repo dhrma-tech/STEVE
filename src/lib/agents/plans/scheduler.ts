@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { log } from "@/lib/observability/log";
 import { publishOrgEvent } from "@/lib/automations/channels";
 import type { Plan, PlanNode, Run } from "@prisma/client";
@@ -530,7 +531,7 @@ async function finishPlan(plan: PlanWithNodes, report: string | null) {
   if (finished.count !== 1) return;
   await publishOrgEvent(plan.organizationId, "plan.finished", {
     text: `Plan ${outcome}: ${plan.goal.slice(0, 200)}`,
-    path: `/org/${plan.organizationId}/canvas?plan=${plan.id}`,
+    path: links.plan(plan.organizationId, plan.id),
     data: { planId: plan.id, goal: plan.goal, outcome, report: reportText.slice(0, 2000) }
   });
   if (plan.taskId) {

@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { prisma } from "@/lib/db/client";
 import { searchKnowledge } from "@/lib/knowledge/search";
 
@@ -153,7 +154,7 @@ export async function groupedSearch({
         id: task.id,
         title: task.title,
         subtitle: [task.status, task.department?.name, task.agent?.name].filter(Boolean).join(" - ") || "Task",
-        href: `/org/${orgId}/canvas?task=${task.id}`,
+        href: links.task(orgId, task.id),
         status: task.status
       }))
     });
@@ -167,7 +168,7 @@ export async function groupedSearch({
         id: agent.id,
         title: agent.name,
         subtitle: [agent.status, agent.department.name].join(" - "),
-        href: `/org/${orgId}/canvas?agent=${agent.id}`,
+        href: `/c/${orgId}/team?agent=${agent.id}`,
         status: agent.status
       }))
     });
@@ -181,7 +182,7 @@ export async function groupedSearch({
         id: file.id,
         title: file.name,
         subtitle: [file.folder?.name, file.department?.name, formatBytes(file.sizeBytes)].filter(Boolean).join(" - ") || "File",
-        href: `/org/${orgId}/canvas?file=${file.id}`,
+        href: links.file(orgId, file.id),
         status: file.visibility
       }))
     });
@@ -195,7 +196,7 @@ export async function groupedSearch({
         id: department.id,
         title: department.name,
         subtitle: department.description,
-        href: `/org/${orgId}/canvas?department=${department.slug}`,
+        href: `/c/${orgId}/team/${department.slug}`,
         status: department.availability
       }))
     });
@@ -209,7 +210,7 @@ export async function groupedSearch({
         id: item.id,
         title: item.title,
         subtitle: [item.stage.name, item.department?.name, item.workType].filter(Boolean).join(" - "),
-        href: `/org/${orgId}/canvas?open_tech_tree=1&roadmap=${item.id}`,
+        href: links.company(orgId),
         status: item.status
       }))
     });
@@ -225,7 +226,7 @@ export async function groupedSearch({
         id: hit.id,
         title: hit.title,
         subtitle: hit.snippet.replaceAll("**", "").replace(/\s+/g, " ").slice(0, 160),
-        href: hit.href ?? `/org/${orgId}/settings/memory`,
+        href: hit.href ?? `/c/${orgId}/settings/memory`,
         status: hit.kind
       }))
     });

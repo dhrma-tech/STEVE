@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import type { NotificationChannel } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { enqueueJob } from "@/lib/agents/engine/wake";
@@ -239,7 +240,7 @@ export async function testChannel(orgId: string, channelId: string, fetchImpl: t
     organizationId: orgId,
     createdAt: new Date().toISOString(),
     text: "Test message from STEVE: this channel is connected.",
-    url: `${appUrl()}/org/${orgId}/mission`,
+    url: `${appUrl()}${links.work(orgId)}`,
     data: { test: true }
   };
   try {

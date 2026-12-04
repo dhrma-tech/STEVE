@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { prisma } from "@/lib/db/client";
 import { listOpenQuestions } from "@/lib/agents/policy/approvals";
 
@@ -89,7 +90,7 @@ export async function getInboxItemsForUser({
       organization.status === "active"
         ? `${organization.name} has departments, roadmap, files, and managed integrations ready.`
         : "Finish company onboarding to activate departments and the roadmap.",
-    href: organization.status === "active" ? `/org/${orgId}/canvas` : `/org/${orgId}/onboarding`,
+    href: organization.status === "active" ? links.company(orgId) : links.setup(orgId),
     status: organization.status,
     createdAt: organization.updatedAt.toISOString()
   });
@@ -100,7 +101,7 @@ export async function getInboxItemsForUser({
       kind: "onboarding",
       title: "Design setup needs review",
       description: "Finish or skip design onboarding so future brand and marketing work has context.",
-      href: `/org/${orgId}/onboarding?design_setup=1`,
+      href: links.setup(orgId),
       status: organization.designOnboardingStatus,
       createdAt: organization.updatedAt.toISOString()
     });
@@ -112,7 +113,7 @@ export async function getInboxItemsForUser({
       kind: "file",
       title: `${file.name} saved`,
       description: "The business plan is available in the General library folder.",
-      href: `/org/${orgId}/canvas?file=${file.id}`,
+      href: links.file(orgId, file.id),
       status: file.visibility,
       createdAt: file.updatedAt.toISOString()
     });
@@ -125,7 +126,7 @@ export async function getInboxItemsForUser({
       kind: "agent_question",
       title: `${question.agent?.name ?? "An agent"} asks: ${question.question}`.slice(0, 200),
       description: question.context ?? "Answer to let the agent continue.",
-      href: `/org/${orgId}/canvas?session=${question.sessionId ?? ""}`,
+      href: links.session(orgId, question.sessionId ?? ""),
       status: "waiting",
       createdAt: new Date().toISOString()
     });
@@ -140,7 +141,7 @@ export async function getInboxItemsForUser({
       description: review
         ? plan.summary ?? "The Chief of Staff has a plan ready. Review and approve it to start."
         : (plan.reportText ?? plan.errorMessage ?? "The Chief of Staff's report is ready.").slice(0, 280),
-      href: `/org/${orgId}/canvas?plan=${plan.id}`,
+      href: links.plan(orgId, plan.id),
       status: plan.status,
       // Plans to review stay at the top until approved, like agent questions.
       createdAt: (review ? new Date() : plan.updatedAt).toISOString()
@@ -153,7 +154,7 @@ export async function getInboxItemsForUser({
       kind: "task",
       title: task.title,
       description: [task.status, task.department?.name, task.agent?.name].filter(Boolean).join(" - ") || "Task needs attention.",
-      href: `/org/${orgId}/canvas?task=${task.id}`,
+      href: links.task(orgId, task.id),
       status: task.status,
       createdAt: task.updatedAt.toISOString()
     });
@@ -165,7 +166,7 @@ export async function getInboxItemsForUser({
       kind: "roadmap",
       title: item.status === "complete" ? `${item.title} complete` : `${item.title} ready`,
       description: [item.stage.name, item.department?.name, item.workType].filter(Boolean).join(" - "),
-      href: `/org/${orgId}/canvas?open_tech_tree=1&roadmap=${item.id}`,
+      href: links.company(orgId),
       status: item.status,
       createdAt: item.updatedAt.toISOString()
     });
@@ -178,7 +179,7 @@ export async function getInboxItemsForUser({
       kind: "integration",
       title: `${sandboxCount} managed integrations in sandbox`,
       description: "Provider records are active locally and ready for live credentials later.",
-      href: `/org/${orgId}/settings/integrations`,
+      href: links.settings(orgId, "integrations"),
       status: "sandbox",
       createdAt: integrations[0]?.updatedAt.toISOString() ?? organization.updatedAt.toISOString()
     });
@@ -190,7 +191,7 @@ export async function getInboxItemsForUser({
       kind: "billing",
       title: `${billing.plan} plan ${billing.status}`,
       description: billing.trialEndsAt ? `Trial ends ${billing.trialEndsAt.toLocaleDateString("en-US")}.` : "Billing account is ready.",
-      href: `/org/${orgId}/settings/billing`,
+      href: links.settings(orgId, "usage"),
       status: billing.status,
       createdAt: billing.updatedAt.toISOString()
     });

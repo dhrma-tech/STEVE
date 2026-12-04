@@ -23,6 +23,7 @@ export async function listArtifacts(orgId: string, query: z.infer<typeof listArt
     where: {
       AND: [
         artifactWhere(orgId, { reviewStatus: query.reviewStatus, kind: query.kind, departmentId, runId: query.runId, planId: query.planId, q: query.q }),
+        query.fileId ? { fileId: query.fileId } : {},
         afterCursor(decodeCursor(query.cursor))
       ]
     },

@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { createHash, randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { requireOrgMember } from "@/lib/auth/session";
@@ -474,7 +475,7 @@ function serializeFile(file: FileRecord, organization: { id: string; name: strin
     currentVersionId: file.currentVersionId,
     metadata,
     preview,
-    shareUrl: `/org/${organization.id}/canvas?tab=library&file=${file.id}`,
+    shareUrl: links.file(organization.id, file.id),
     createdAt: file.createdAt.toISOString(),
     updatedAt: file.updatedAt.toISOString(),
     archivedAt: file.archivedAt?.toISOString() ?? null,

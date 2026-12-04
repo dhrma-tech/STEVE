@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db/client";
@@ -234,9 +235,9 @@ export function destinationForSession(session: SessionShape) {
   }
 
   if (activeOrg.status !== "active" || activeOrg.designOnboardingStatus !== "complete") {
-    return `/org/${activeOrg.id}/onboarding`;
+    return links.setup(activeOrg.id);
   }
 
-  return `/org/${activeOrg.id}/canvas`;
+  return links.company(activeOrg.id);
 }
 

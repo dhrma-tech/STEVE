@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { addRunGrant, getRunBySession } from "@/lib/agents/engine/run-store";
@@ -60,7 +61,7 @@ export async function createApproval(params: {
   await notifyApprovalRequested(approval).catch((error) => log.error("could not email approval", { approvalId: approval.id, error }));
   await publishOrgEvent(params.orgId, "approval.required", {
     text: `Approval needed (${params.risk}): ${params.summary}`,
-    path: `/org/${params.orgId}/mission?tab=approvals`,
+    path: links.inbox(params.orgId),
     data: { approvalId: approval.id, tool: params.toolName, risk: params.risk, summary: params.summary, sessionId: params.sessionId }
   });
   return approval;
@@ -188,7 +189,7 @@ export async function createQuestion(params: {
   });
   await publishOrgEvent(params.orgId, "question.asked", {
     text: `An agent asks: ${params.question.slice(0, 300)}`,
-    path: `/org/${params.orgId}/mission?tab=approvals`,
+    path: links.inbox(params.orgId),
     data: { approvalId: question.id, question: params.question, sessionId: params.sessionId }
   });
   return question;

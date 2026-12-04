@@ -39,7 +39,7 @@ export async function GET(request: Request, context: RouteContext) {
       isOrgAdmin: async (orgId) =>
         !!(await prisma.membership.findFirst({ where: { organizationId: orgId, userId: session.user!.id, role: { in: ["owner", "admin"] } }, select: { id: true } }))
     });
-    return back(`/org/${orgId}/integrations?connected=${provider}`);
+    return back(`/c/${orgId}/settings/integrations?connected=${provider}`);
   } catch (error) {
     if (!(error instanceof OAuthError)) await reportError(error, { route: "oauth/callback", provider });
     const message = error instanceof OAuthError ? error.message : "The connection could not be completed.";

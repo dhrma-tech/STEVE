@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { getDepartmentVisual, initialDepartmentContext } from "@/server/catalog/departments";
 import { roadmapDependencyPairs } from "@/server/catalog/roadmap";
 import { prisma } from "@/lib/db/client";
@@ -185,7 +186,7 @@ export async function activateOrganization({
     agents,
     integrations,
     businessPlanFile,
-    nextRoute: `/org/${organizationId}/onboarding?design_setup=1`
+    nextRoute: links.setup(organizationId)
   };
 }
 

@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { prisma } from "@/lib/db/client";
 import { createRun } from "@/lib/agents/engine/run-store";
 import { enqueueAdvance } from "@/lib/agents/engine/wake";
@@ -79,7 +80,7 @@ export async function startAgentRun({
       agentId: agent.id,
       status: "running",
       startedAt: now,
-      browserUrl: `/org/${orgId}/canvas?task=${task.id}`,
+      browserUrl: links.task(orgId, task.id),
       scratchpad: [
         `# ${agent.name} — Running`,
         "",

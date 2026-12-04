@@ -49,6 +49,9 @@ export const listRunsQuery = paginationQuerySchema.extend({
   department: departmentSlugSchema.optional(),
   agentId: z.string().min(1).optional(),
   planId: z.string().min(1).optional(),
+  /** The run of one session (deep links from notifications) or the runs of one task. Ignore rootOnly. */
+  sessionId: z.string().min(1).optional(),
+  taskId: z.string().min(1).optional(),
   /** Only top-level runs (default true). */
   rootOnly: z.enum(["true", "false"]).default("true")
 });
@@ -85,6 +88,7 @@ export const listArtifactsQuery = paginationQuerySchema.extend({
   department: departmentSlugSchema.optional(),
   runId: z.string().min(1).optional(),
   planId: z.string().min(1).optional(),
+  fileId: z.string().min(1).optional(),
   q: z.string().trim().max(200).optional()
 });
 export const reviewArtifactRequest = z.discriminatedUnion("decision", [

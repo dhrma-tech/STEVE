@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import type { Run } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
 import { parseStoredHandoff, renderHandoff } from "@/lib/agents/engine/handoff";
@@ -73,7 +74,7 @@ export async function indexRunSummary(run: Pick<Run, "id" | "organizationId" | "
     sourceId: run.id,
     title: `${agent?.name ?? "Agent"}: ${task?.title ?? "run"}`,
     text,
-    href: `/org/${run.organizationId}/canvas?session=${run.sessionId}`,
+    href: links.session(run.organizationId, run.sessionId),
     departmentSlug: agent?.department.slug ?? null,
     sourceUpdatedAt: run.finishedAt ?? new Date()
   });
@@ -142,7 +143,7 @@ async function syncFiles(orgId: string): Promise<number> {
       sourceId: file.id,
       title: file.name,
       text: text || file.name,
-      href: `/org/${orgId}/canvas?file=${file.id}`,
+      href: links.file(orgId, file.id),
       departmentSlug: file.department?.slug ?? null,
       sourceUpdatedAt: file.updatedAt
     });
@@ -178,7 +179,7 @@ async function syncChat(orgId: string): Promise<number> {
       sourceId: message.id,
       title: `${message.thread.title ?? "Chat"} (${who})`,
       text: message.body,
-      href: message.thread.taskId ? `/org/${orgId}/canvas?task=${message.thread.taskId}` : `/org/${orgId}/canvas?tab=cofounder`,
+      href: message.thread.taskId ? links.task(orgId, message.thread.taskId) : links.cofounder(orgId),
       sourceUpdatedAt: message.createdAt
     });
     count += 1;

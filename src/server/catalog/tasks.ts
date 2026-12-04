@@ -1,4 +1,5 @@
-import type { BadgeVariant, TaskStatus } from "@/components/ui/badge";
+type TaskStatus = "queued" | "running" | "finished_turn" | "ready_to_review" | "completed" | "blocked" | "canceled";
+type BadgeVariant = "neutral" | "running" | "warning" | "success" | "danger";
 
 export const taskStatusOptions = [
   { value: "queued", label: "Queued", boardLabel: "Queue", variant: "neutral" },

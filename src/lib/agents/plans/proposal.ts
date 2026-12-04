@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { publishOrgEvent } from "@/lib/automations/channels";
 import type { Plan, PlanNode, Run } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
@@ -144,7 +145,7 @@ async function recordFirstProposal(plan: Plan & { nodes: PlanNode[] }, input: un
   else {
     await publishOrgEvent(plan.organizationId, "plan.proposed", {
       text: `Plan ready for review: ${plan.goal.slice(0, 200)} (${nodes.length} steps, ~${Math.round(estimates.estimatedCostCents)}¢)`,
-      path: `/org/${plan.organizationId}/canvas?plan=${plan.id}`,
+      path: links.plan(plan.organizationId, plan.id),
       data: { planId: plan.id, goal: plan.goal, summary: parsed.plan.summary, steps: nodes.length, estimatedCostCents: estimates.estimatedCostCents }
     });
   }

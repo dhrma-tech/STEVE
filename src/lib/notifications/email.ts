@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { getEmailConfig } from "@/lib/agents/tools/email";
@@ -77,7 +78,7 @@ export async function notifyApprovalRequested(approval: {
       `<p>${escapeHtml(summary)}</p>`,
       `<p>Risk: ${escapeHtml(risk.replace("_", " "))}${ALWAYS_ASK_RISKS.has(risk) ? " (always needs a person)" : ""}</p>`,
       `<pre style="white-space:pre-wrap;font-size:12px">${escapeHtml(payload)}</pre>`,
-      `<p><a href="${approve}">Approve</a> &nbsp;·&nbsp; <a href="${deny}">Deny</a> &nbsp;·&nbsp; <a href="${appUrl()}/org/${approval.organizationId}/mission?tab=approvals">Open the approvals inbox</a></p>`,
+      `<p><a href="${approve}">Approve</a> &nbsp;·&nbsp; <a href="${deny}">Deny</a> &nbsp;·&nbsp; <a href="${appUrl()}${links.inbox(approval.organizationId)}">Open the approvals inbox</a></p>`,
       `<p style="color:#888;font-size:12px">Each link opens a confirmation page, works once and expires in 24 hours.</p>`
     ].join("\n");
     if (await sendEmail({ orgId: approval.organizationId, to: recipient.email, subject: `Approval needed: ${summary}`.slice(0, 140), html })) sent += 1;
@@ -91,7 +92,7 @@ export async function emailBriefing(briefing: { id: string; organizationId: stri
   const recipients = await emailRecipients(briefing.organizationId, "emailBriefings");
   const html = [
     `<div style="white-space:pre-wrap;font-family:system-ui,sans-serif;font-size:14px;line-height:1.5">${escapeHtml(briefing.text)}</div>`,
-    `<p><a href="${appUrl()}/org/${briefing.organizationId}/mission?tab=briefings">Open Mission Control</a></p>`
+    `<p><a href="${appUrl()}${links.company(briefing.organizationId)}">Open Mission Control</a></p>`
   ].join("\n");
   let sent = 0;
   for (const recipient of recipients) {

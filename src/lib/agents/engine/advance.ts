@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { prisma } from "@/lib/db/client";
 import { resolveRunModel } from "@/lib/ai/model-router";
 import { anthropicApiKey } from "@/lib/ai/anthropic-client";
@@ -1125,7 +1126,7 @@ async function closeOut(run: Run, root: Run, result: { outcome: "completed" | "f
     const name = await agentName(run.agentId);
     await publishOrgEvent(run.organizationId, result.outcome === "completed" ? "run.completed" : "run.failed", {
       text: result.outcome === "completed" ? `${name} finished: ${result.output.trim().slice(0, 240) || "done"}` : `${name} failed: ${result.errorMessage ?? "unknown error"}`,
-      path: `/org/${run.organizationId}/mission`,
+      path: links.work(run.organizationId),
       data: { runId: run.id, sessionId: run.sessionId, taskId: run.taskId, kind: run.kind, agentId: run.agentId, outcome: result.outcome, costCents: rootFresh.costCents, error: result.errorMessage }
     });
   }

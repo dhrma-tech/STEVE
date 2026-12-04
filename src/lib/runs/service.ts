@@ -32,7 +32,9 @@ export async function listRuns(orgId: string, query: ListQuery): Promise<{ items
   }
   const where: Prisma.RunWhereInput = {
     organizationId: orgId,
-    ...(query.rootOnly === "true" ? { parentRunId: null } : {}),
+    ...(query.rootOnly === "true" && !query.sessionId && !query.taskId ? { parentRunId: null } : {}),
+    ...(query.sessionId ? { sessionId: query.sessionId } : {}),
+    ...(query.taskId ? { taskId: query.taskId } : {}),
     ...(statuses ? { status: { in: statuses } } : {}),
     ...(kinds ? { kind: { in: kinds } } : {}),
     ...(query.agentId ? { agentId: query.agentId } : {}),

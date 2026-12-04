@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { log } from "@/lib/observability/log";
 import { prisma } from "@/lib/db/client";
 import { maybeExtractAndSaveBrandKit } from "../prompt";
@@ -27,7 +28,7 @@ export async function finalizeRunRecords(params: {
   const { run, agentName, outcome, output, errorMessage, usage } = params;
   const now = new Date();
   const elapsedMs = Math.max(1000, now.getTime() - (run.startedAt ?? run.createdAt).getTime());
-  const replayUrl = `/org/${run.organizationId}/canvas?session=${run.sessionId}&replay=1`;
+  const replayUrl = links.session(run.organizationId, run.sessionId);
   const label = outcome === "completed" ? "Completed" : outcome === "cancelled" ? "Cancelled" : "Error";
 
   const scratchpad = [

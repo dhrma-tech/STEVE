@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { AppError } from "@/lib/utils/error";
 import { ForbiddenError, requireOrgMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
@@ -88,7 +89,7 @@ export async function getBillingData(orgId: string) {
         createdAt: record.createdAt.toISOString()
       }))
     },
-    dashboardLink: `/org/${orgId}/settings/billing#dashboard`,
+    dashboardLink: links.settings(orgId, "usage"),
     stripe: {
       mode: stripeBillingConfigured() ? "live" : "not_configured",
       checkoutAvailable: false,

@@ -1,3 +1,4 @@
+import { links } from "@/lib/links";
 import { log } from "@/lib/observability/log";
 import { publishOrgEvent } from "@/lib/automations/channels";
 import type { Briefing, Run } from "@prisma/client";
@@ -154,7 +155,7 @@ async function finish(briefing: Pick<Briefing, "id" | "organizationId" | "period
   if (updated.count !== 1) return;
   await publishOrgEvent(briefing.organizationId, "briefing.ready", {
     text: `Your ${briefing.period} briefing: ${final.replace(/s+/g, " ").slice(0, 300)}`,
-    path: `/org/${briefing.organizationId}/mission?tab=briefings`,
+    path: links.company(briefing.organizationId),
     data: { briefingId: briefing.id, period: briefing.period, text: final.slice(0, 4000) }
   });
   const sent = await emailBriefing({ id: briefing.id, organizationId: briefing.organizationId, text: final, period: briefing.period }).catch(() => 0);
