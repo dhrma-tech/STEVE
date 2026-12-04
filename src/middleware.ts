@@ -8,19 +8,14 @@ import { getAuthSecret } from "@/lib/auth/secret";
  *  2. Refuses tenant API calls without a valid session cookie with 401 before any handler parses the body, so
  *     unauthenticated callers never see validation details. Handlers still do the full check (user exists, cookie not
  *     revoked, membership and role).
- *  3. Legacy UI theming header (removed with the legacy UI in Phase B0).
+ *  3. Sends signed-out visitors of app pages (/c/…, /start) to sign-in, keeping where they were going.
  */
 
 const SESSION_COOKIE = "steve_session";
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const PROTECTED_API_PREFIXES = ["/api/orgs", "/api/onboarding", "/api/ai", "/api/questions"];
 
-const ALWAYS_LIGHT = ["/login", "/onboarding", "/questions", "/pricing", "/resources", "/how-to", "/privacy-policy", "/terms", "/terms-of-service", "/docs", "/referrals"];
-
-function isAlwaysLight(pathname: string): boolean {
-  if (pathname === "/") return true;
-  return ALWAYS_LIGHT.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/"));
-}
+const PROTECTED_PAGE_PREFIXES = ["/c", "/start"];
 
 function requestIdFrom(request: NextRequest): string {
   const given = request.headers.get("x-request-id");
@@ -68,15 +63,19 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (PROTECTED_PAGE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/"))) {
+    if (!(await hasValidSessionCookie(request))) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/sign-in";
+      url.search = `?next=${encodeURIComponent(pathname + request.nextUrl.search)}`;
+      return NextResponse.redirect(url);
+    }
+  }
+
   const forwarded = new Headers(request.headers);
   forwarded.set("x-request-id", requestId);
   const response = NextResponse.next({ request: { headers: forwarded } });
   response.headers.set("x-request-id", requestId);
-
-  if (!pathname.startsWith("/api/")) {
-    const preference = request.cookies.get("theme-preference")?.value;
-    response.headers.set("x-theme", isAlwaysLight(pathname) ? "light" : preference === "dark" ? "dark" : "light");
-  }
   return response;
 }
 
