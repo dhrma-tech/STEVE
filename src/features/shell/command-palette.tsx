@@ -2,7 +2,7 @@
 
 import * as Dialog from "@radix-ui/react-dialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CornerDownLeft, FileText, Moon, Pause, Play, Search, Workflow } from "lucide-react";
+import { FileText, Moon, Pause, Play, Search, Workflow } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DepartmentSlug } from "@/contracts/domain";
@@ -10,7 +10,6 @@ import { api, errorMessage } from "@/lib/client/api";
 import { keys, useDepartments, usePolicy } from "@/lib/client/queries";
 import { cycleTheme } from "@/lib/client/theme";
 import { cn } from "@/ui/cn";
-import { Kbd } from "@/ui/kbd";
 import { toast } from "@/ui/toast";
 import { DepartmentGlyph } from "../department-glyph";
 import { NAV } from "./nav";
@@ -80,7 +79,7 @@ export function CommandPalette({ companyId, open, onOpenChange }: { companyId: s
       }
     }
 
-    for (const nav of NAV) if (match(nav.label)) out.push({ id: `nav-${nav.key}`, group: "Go to", label: nav.label, hint: nav.shortcut, icon: <nav.icon size={15} />, run: () => go(nav.href(companyId)) });
+    for (const nav of NAV) if (match(nav.label)) out.push({ id: `nav-${nav.key}`, group: "Go to", label: nav.label, icon: <nav.icon size={15} />, run: () => go(nav.href(companyId)) });
     for (const department of departments.data ?? []) {
       if (match(department.name)) out.push({ id: `dept-${department.slug}`, group: "Departments", label: department.name, icon: <DepartmentGlyph slug={department.slug} size={15} />, run: () => go(`/c/${companyId}/team/${department.slug}`) });
     }
@@ -164,7 +163,7 @@ export function CommandPalette({ companyId, open, onOpenChange }: { companyId: s
               aria-activedescendant={items[active] ? `palette-${items[active]!.id}` : undefined}
               className="h-12 flex-1 bg-transparent text-body text-ink placeholder:text-ink-3 focus:outline-none"
             />
-            {busy ? <span className="live-dot h-2 w-2 rounded-full bg-accent" aria-label="Working" /> : <Kbd>Esc</Kbd>}
+            {busy ? <span className="live-dot h-2 w-2 rounded-full bg-accent" aria-label="Working" /> : null}
           </div>
           <div ref={listRef} id="palette-list" role="listbox" aria-label="Commands" className="max-h-[min(60vh,440px)] overflow-y-auto p-1.5">
             {items.length === 0 ? <p className="px-3 py-6 text-small text-ink-3">Nothing matches. Type at least three characters to hand it off as work.</p> : null}
@@ -186,7 +185,6 @@ export function CommandPalette({ companyId, open, onOpenChange }: { companyId: s
                     <span className="text-ink-3">{item.icon}</span>
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.hint ? <span className="font-mono text-[0.6875rem] text-ink-3">{item.hint}</span> : null}
-                    {index === active ? <CornerDownLeft size={13} className="text-ink-3" aria-hidden /> : null}
                   </div>
                 </div>
               );

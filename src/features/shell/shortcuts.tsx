@@ -9,8 +9,8 @@ function typing(target: EventTarget | null) {
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }
 
-/** Global keys: Cmd/Ctrl+K palette, "G then letter" to jump, "?" for the list. */
-export function useGlobalShortcuts(companyId: string, open: { palette: () => void; help: () => void }) {
+/** Global keys: Cmd/Ctrl+K palette, "G then letter" to jump. Not advertised in the UI. */
+export function useGlobalShortcuts(companyId: string, open: { palette: () => void }) {
   const router = useRouter();
   const pendingG = useRef<number>(0);
   useEffect(() => {
@@ -21,11 +21,6 @@ export function useGlobalShortcuts(companyId: string, open: { palette: () => voi
         return;
       }
       if (typing(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "?") {
-        event.preventDefault();
-        open.help();
-        return;
-      }
       if (event.key.toLowerCase() === "g") {
         pendingG.current = Date.now();
         return;
@@ -44,10 +39,3 @@ export function useGlobalShortcuts(companyId: string, open: { palette: () => voi
   }, [companyId, open, router]);
 }
 
-export const SHORTCUTS: Array<[string, string]> = [
-  ["⌘ K / Ctrl K", "Command palette: go anywhere, start work, set a goal"],
-  ...NAV.map((n) => [n.shortcut, `Go to ${n.label}`] as [string, string]),
-  ["A / D", "Approve / deny the focused inbox item"],
-  ["J / K", "Next / previous item in the inbox"],
-  ["?", "This list"]
-];

@@ -4,13 +4,12 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { DepartmentGlyph } from "@/features/department-glyph";
-import { handoffsFrom, Orbit } from "@/features/orbit";
 import { Page, PageHeader, useCompanyId } from "@/features/page";
 import { errorMessage } from "@/lib/client/api";
 import { cents } from "@/lib/client/format";
-import { useAgents, useDepartments, useOverview } from "@/lib/client/queries";
+import { useAgents, useDepartments } from "@/lib/client/queries";
 import { Empty, ErrorNote } from "@/ui/empty";
-import { ListSkeleton, Skeleton } from "@/ui/skeleton";
+import { ListSkeleton } from "@/ui/skeleton";
 import { StateDot } from "@/ui/state";
 
 export function Team() {
@@ -18,7 +17,6 @@ export function Team() {
   const router = useRouter();
   const params = useSearchParams();
   const departments = useDepartments(companyId);
-  const overview = useOverview(companyId);
   const agents = useAgents(companyId);
 
   // Search results link to an agent: show its department.
@@ -36,8 +34,8 @@ export function Team() {
       {departments.data && list.length === 0 ? (
         <Empty title="The departments are not set up." action={<Link href={`/start?company=${companyId}`} className="text-small font-medium text-accent-strong underline">Run company setup</Link>} />
       ) : null}
-      <div className="mt-6 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)]">
-        <div className="order-2 lg:order-1">
+      <div className="mt-6">
+        <div>
           {departments.isLoading ? <ListSkeleton rows={8} label="Loading departments" /> : null}
           <ul className="border-t border-line">
             {list.map((department) => {
@@ -64,17 +62,6 @@ export function Team() {
               );
             })}
           </ul>
-        </div>
-        <div className="order-1 lg:sticky lg:top-6 lg:order-2">
-          {overview.data ? (
-            <Orbit
-              centerLabel={overview.data.company.name}
-              handoffs={handoffsFrom(overview.data.activeRuns)}
-              stations={overview.data.departments.map((d) => ({ slug: d.slug, name: d.name, activeRuns: d.activeRuns, waitingRuns: d.waitingRuns, href: `/c/${companyId}/team/${d.slug}` }))}
-            />
-          ) : (
-            <Skeleton className="mx-auto aspect-square w-full max-w-[420px] rounded-full" />
-          )}
         </div>
       </div>
     </Page>

@@ -4,12 +4,12 @@ import { forwardRef } from "react";
 import { cn } from "./cn";
 import { Tooltip } from "./tooltip";
 
-export type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; shortcut?: string };
+export type IconButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string };
 
 /** A square button with an icon, an aria-label and a tooltip that says the same thing. */
-export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ label, shortcut, className, children, ...props }, ref) {
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ label, className, children, ...props }, ref) {
   return (
-    <Tooltip content={label} shortcut={shortcut}>
+    <Tooltip content={label}>
       <button
         ref={ref}
         aria-label={label}

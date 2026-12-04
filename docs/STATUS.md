@@ -284,14 +284,15 @@ instrument": Newsreader / Geist / Geist Mono, warm paper palette with one rust a
 | Work list, run trace (live SSE, filters, virtualised past 150 rows, stop, retry, notes) | `/c/:id/work[/:runId]` | **Complete** (E2E hands off work and watches the trace finish) |
 | Plans, plan (review/approve, step graph, retry/reassign, report) | `/c/:id/plans[/:planId]` | **Partial** — renders; approve/retry/reassign not in E2E |
 | Outputs, reader (accept / request changes) | `/c/:id/outputs[/:artifactId]` | **Partial** — renders; review actions not in E2E |
-| Team (Orbit), department (charter, tools, inline settings) | `/c/:id/team[/:slug]` | **Complete** for display; settings saving not in E2E |
+| Canvas (the Orbit, full page, live) | `/c/:id/canvas` | **Complete** |
+| Team (department list), department (charter, tools, inline settings) | `/c/:id/team[/:slug]` | **Complete** for display; settings saving not in E2E |
 | Cofounder (threads, streamed replies) | `/c/:id/cofounder[/:threadId]` | **Partial** — renders; sending a message not in E2E |
 | Settings (company, pause, budgets, what asks first, theme, sign out) | `/c/:id/settings` | **Partial** — renders; saves not in E2E |
 | Usage (spend per day, by department/agent/model) | `/c/:id/settings/usage` | **Complete** |
 
 Checks: `pnpm test:e2e` (Playwright, 5 tests) runs against a live app: every workspace screen in light and dark with
 no console errors, no hydration warnings and no serious/critical axe (WCAG 2.1 AA) violations; 375 px width with no
-horizontal scroll; Ctrl+K palette and G-key jumps; a real hand-off streamed to completion (scripted model).
+horizontal scroll; Ctrl+K palette and G-key jumps (they work but are no longer shown anywhere in the UI); a real hand-off streamed to completion (scripted model).
 Unit tests cover the trace model, plan layering and number formatting.
 
 ### Not built or not proven

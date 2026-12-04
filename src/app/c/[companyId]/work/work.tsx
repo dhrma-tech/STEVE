@@ -91,7 +91,7 @@ export function Work() {
         {runs.isLoading ? <ListSkeleton rows={8} label="Loading work" /> : null}
         {runs.data && items.length === 0 ? (
           state === "all" && !department ? (
-            <Empty title="No work yet.">Hand something to a department from Today, or press ⌘K and type what you want done.</Empty>
+            <Empty title="No work yet.">Hand something to a department from Today, or use the search box in the sidebar.</Empty>
           ) : (
             <Empty title="Nothing matches.">
               <button className="text-accent-strong underline underline-offset-2" onClick={() => router.replace(pathname)}>

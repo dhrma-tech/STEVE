@@ -91,7 +91,6 @@ export function Composer({ companyId, department: fixed, placeholder, className,
           </div>
         )}
         <div className={cn("flex items-center gap-2", fixed && "ml-auto")}>
-          <span className="hidden text-micro text-ink-3 sm:inline">⌘ Enter</span>
           <Button type="submit" variant="primary" size="sm" busy={busy} disabled={!ready} aria-label={target === "goal" ? "Plan this goal" : "Hand off"}>
             <ArrowUp size={14} aria-hidden />
             {target === "goal" ? "Plan" : "Hand off"}

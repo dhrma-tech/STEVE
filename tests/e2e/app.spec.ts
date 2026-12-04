@@ -69,6 +69,7 @@ test("every workspace screen renders, in both themes, without errors or serious 
     ["work", `/c/${companyId}/work`, "Work"],
     ["plans", `/c/${companyId}/plans`, "Plans"],
     ["outputs", `/c/${companyId}/outputs?view=all`, "Outputs"],
+    ["canvas", `/c/${companyId}/canvas`, "Canvas"],
     ["team", `/c/${companyId}/team`, "Team"],
     ["department", `/c/${companyId}/team/marketing`, "Marketing"],
     ["cofounder", `/c/${companyId}/cofounder`, "Cofounder"],

@@ -11,14 +11,12 @@ import { useApprovals, useOverview, useSession } from "@/lib/client/queries";
 import { cycleTheme } from "@/lib/client/theme";
 import { ClientOnly } from "@/ui/client-only";
 import { cn } from "@/ui/cn";
-import { DialogContent, DialogRoot } from "@/ui/dialog";
-import { Kbd } from "@/ui/kbd";
 import { Skeleton } from "@/ui/skeleton";
 import { MenuContent, MenuItem, MenuLabel, MenuRoot, MenuSeparator, MenuTrigger } from "@/ui/menu";
 import { toast } from "@/ui/toast";
 import { CommandPalette } from "./command-palette";
 import { activeKey, NAV } from "./nav";
-import { SHORTCUTS, useGlobalShortcuts } from "./shortcuts";
+import { useGlobalShortcuts } from "./shortcuts";
 
 export function AppShell({ companyId, children }: { companyId: string; children: React.ReactNode }) {
   return (
@@ -31,8 +29,7 @@ export function AppShell({ companyId, children }: { companyId: string; children:
 function ShellFrame({ companyId, children }: { companyId: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const [palette, setPalette] = useState(false);
-  const [help, setHelp] = useState(false);
-  const openers = useMemo(() => ({ palette: () => setPalette(true), help: () => setHelp(true) }), []);
+  const openers = useMemo(() => ({ palette: () => setPalette(true) }), []);
   useGlobalShortcuts(companyId, openers);
   const current = activeKey(pathname, companyId);
   const inboxCount = useInboxCount(companyId);
@@ -56,7 +53,6 @@ function ShellFrame({ companyId, children }: { companyId: string; children: Reac
           >
             <Search size={14} aria-hidden />
             <span className="flex-1 text-left">Go to or hand off…</span>
-            <Kbd>⌘K</Kbd>
           </button>
         </div>
         <nav aria-label="Main" className="mt-4 flex flex-col gap-0.5 px-2">
@@ -91,7 +87,7 @@ function ShellFrame({ companyId, children }: { companyId: string; children: Reac
               Agents paused
             </Link>
           ) : null}
-          <UserMenu companyId={companyId} onHelp={() => setHelp(true)} />
+          <UserMenu companyId={companyId} />
         </div>
       </aside>
 
@@ -126,18 +122,6 @@ function ShellFrame({ companyId, children }: { companyId: string; children: Reac
       </nav>
 
       <CommandPalette companyId={companyId} open={palette} onOpenChange={setPalette} />
-      <DialogRoot open={help} onOpenChange={setHelp}>
-        <DialogContent title="Keyboard shortcuts">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-small">
-            {SHORTCUTS.map(([key, what]) => (
-              <div key={key} className="contents">
-                <dt className="font-mono text-ink-2">{key}</dt>
-                <dd className="text-ink">{what}</dd>
-              </div>
-            ))}
-          </dl>
-        </DialogContent>
-      </DialogRoot>
     </div>
   );
 }
@@ -181,7 +165,7 @@ function CompanySwitcher({ companyId, compact = false }: { companyId: string; co
   );
 }
 
-function UserMenu({ companyId, onHelp }: { companyId: string; onHelp: () => void }) {
+function UserMenu({ companyId }: { companyId: string }) {
   const session = useSession();
   const signOut = useSignOut();
   const name = session.data?.user?.name ?? session.data?.user?.email ?? "You";
@@ -198,7 +182,6 @@ function UserMenu({ companyId, onHelp }: { companyId: string; onHelp: () => void
       </MenuTrigger>
       <MenuContent align="start">
         <MenuItem onSelect={() => toast(`Theme: ${cycleTheme()}`)}>Switch theme</MenuItem>
-        <MenuItem onSelect={onHelp}>Keyboard shortcuts</MenuItem>
         <MenuItem onSelect={() => window.location.assign(`/c/${companyId}/settings`)}>Settings</MenuItem>
         <MenuSeparator />
         <MenuItem onSelect={() => void signOut()}>

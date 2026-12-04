@@ -6,13 +6,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArtifactRow } from "@/features/artifact-row";
 import { Composer } from "@/features/composer";
-import { handoffsFrom, Orbit } from "@/features/orbit";
 import { Page, PageHeader, Section, useCompanyId } from "@/features/page";
 import { RunRow } from "@/features/run-row";
 import { errorMessage } from "@/lib/client/api";
-import { cents, plural } from "@/lib/client/format";
 import { useApprovals, useOverview } from "@/lib/client/queries";
-import { cn } from "@/ui/cn";
 import { ErrorNote } from "@/ui/empty";
 import { ListSkeleton, Skeleton } from "@/ui/skeleton";
 import { RiskBadge } from "@/ui/state";
@@ -53,7 +50,6 @@ export function Today() {
       ].filter((item) => item.n > 0)
     : [];
   const quiet = data && data.activeRuns.length === 0 && data.recentArtifacts.length <= 1 && data.plans.length === 0;
-  const budgetShare = data && data.spend.dailyBudgetCents > 0 ? Math.min(1, data.spend.todayCents / data.spend.dailyBudgetCents) : 0;
 
   return (
     <Page>
@@ -77,7 +73,7 @@ export function Today() {
 
       <Composer companyId={companyId} className="mt-6" seed={seed} />
 
-      <div className="grid gap-x-12 lg:grid-cols-[1fr_340px]">
+      <div>
         <div className="min-w-0">
           <Section title="Needs you" action={needs.length ? <Link href={`/c/${companyId}/inbox`} className="text-small text-accent-strong hover:underline">Open inbox</Link> : undefined}>
             {!data ? (
@@ -156,38 +152,6 @@ export function Today() {
           </Section>
         </div>
 
-        <aside className="min-w-0">
-          <Section title="The team">
-            {data ? (
-              <Orbit
-                size="compact"
-                centerLabel={data.company.name}
-                handoffs={handoffsFrom(data.activeRuns)}
-                stations={data.departments.map((d) => ({ slug: d.slug, name: d.name, activeRuns: d.activeRuns, waitingRuns: d.waitingRuns, href: `/c/${companyId}/team/${d.slug}` }))}
-                className="mx-auto max-w-[340px]"
-              />
-            ) : (
-              <Skeleton className="mx-auto aspect-square w-full max-w-[300px] rounded-full" />
-            )}
-          </Section>
-          {data ? (
-            <Section title="Spend today">
-              <p className="flex items-baseline justify-between py-2">
-                <span className="font-display text-[1.6rem] text-ink">{cents(data.spend.todayCents)}</span>
-                <span className="text-small text-ink-3">of {cents(data.spend.dailyBudgetCents)}</span>
-              </p>
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface-2" role="meter" aria-valuemin={0} aria-valuemax={data.spend.dailyBudgetCents} aria-valuenow={data.spend.todayCents} aria-label="Spend against today's budget">
-                <div className={cn("h-full rounded-full transition-[width] duration-500", budgetShare > 0.85 ? "bg-fail" : "bg-accent")} style={{ width: `${budgetShare * 100}%` }} />
-              </div>
-              <p className="mt-2 text-small text-ink-3">
-                {plural(data.counts.activeRuns, "run")} active ·{" "}
-                <Link href={`/c/${companyId}/settings/usage`} className="text-accent-strong underline underline-offset-2">
-                  Usage
-                </Link>
-              </p>
-            </Section>
-          ) : null}
-        </aside>
       </div>
     </Page>
   );

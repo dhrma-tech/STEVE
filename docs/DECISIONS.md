@@ -33,4 +33,5 @@ Earlier decisions (DECISION-01…63, orchestration phases 0–10) are in `docs/a
 | 2026-12-04 | The command palette lists matches before "plan a goal / ask a department". | Enter on a word that names a place must never start paid work by accident. |
 | 2026-12-04 | Charts use `--chart-mark` (#C2410C light, #E0652E dark), validated for lightness band and 3:1 contrast on each surface. | The dark accent was too light for a mark on the dark surface. |
 | 2026-12-04 | `GET /api/approvals/one-tap` reuses `previewOneTap` and answers 422 for invalid or expired links. | One implementation; bad credentials are client errors like the POST. |
-
+| 2026-12-04 | Keyboard shortcuts stay but are not shown anywhere (no key hints, no shortcuts dialog). | Founder's call: the hints were visual noise. |
+| 2026-12-04 | The Orbit moves to its own Canvas page; Today drops it and the spend panel, Team becomes a list. | Founder's call: Today is for what needs attention; spend lives under Settings → Usage. |

@@ -37,11 +37,12 @@ Left rail (collapsible to icons; bottom bar on mobile with the five most used):
 
 | Item | Route | Purpose |
 |---|---|---|
-| Today | `/c/:id` | Command line, needs-you, live work, recent outputs, orbit |
+| Today | `/c/:id` | Command line, needs-you, live work, recent outputs |
 | Inbox | `/c/:id/inbox` | Approvals and questions; badge with the count |
 | Work | `/c/:id/work` | All runs, filterable; `/work/:runId` is the live trace |
 | Plans | `/c/:id/plans` | Goals; `/plans/:planId` review and progress |
 | Outputs | `/c/:id/outputs` | Artifacts to review; `/outputs/:artifactId` reader |
+| Canvas | `/c/:id/canvas` | The Orbit on its own page: who is working, handoffs, who needs you |
 | Team | `/c/:id/team` | The eight departments; `/team/:slug` charter, agent, settings, recent work |
 | Cofounder | `/c/:id/cofounder` | Conversations; `/cofounder/:threadId` |
 | Settings | `/c/:id/settings` | Company, autonomy and budgets, usage (`/settings/usage`), account |

@@ -16,7 +16,6 @@ import { cn } from "@/ui/cn";
 import { Empty, ErrorNote } from "@/ui/empty";
 import { Select, Textarea } from "@/ui/field";
 import { HoldButton } from "@/ui/hold-button";
-import { Kbd } from "@/ui/kbd";
 import { ListSkeleton } from "@/ui/skeleton";
 import { RiskBadge } from "@/ui/state";
 import { toast } from "@/ui/toast";
@@ -67,7 +66,7 @@ export function Inbox() {
       } else if (event.key === "a" && focused && focused.kind === "tool" && canDecide) {
         event.preventDefault();
         document.getElementById("approve-focused")?.focus();
-        if (DELIBERATE.has(focused.risk)) toast("This one contacts people, spends, publishes or deletes: hold the button to approve.");
+        if (DELIBERATE.has(focused.risk)) toast("This one needs a deliberate approval: hold the Approve button.");
         else document.getElementById("approve-focused")?.click();
       } else if (event.key === "d" && focused && focused.kind === "tool" && canDecide) {
         event.preventDefault();
@@ -128,12 +127,8 @@ export function Inbox() {
       {items.length > 0 ? (
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,380px)_1fr]">
           <div>
-            <div className="mb-2 flex items-center justify-between text-small text-ink-3">
+            <div className="mb-2 text-small text-ink-3">
               <span>{items.length} waiting</span>
-              <span className="hidden items-center gap-1 lg:flex">
-                <Kbd>J</Kbd>
-                <Kbd>K</Kbd> move · <Kbd>A</Kbd> approve · <Kbd>D</Kbd> deny
-              </span>
             </div>
             <ul aria-label="Waiting for you" className="border-t border-line">
               {items.map((item) => {
