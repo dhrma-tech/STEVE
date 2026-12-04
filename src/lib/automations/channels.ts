@@ -1,3 +1,4 @@
+import { assertPublicUrl } from "@/lib/security/outbound-url";
 import { links } from "@/lib/links";
 import type { NotificationChannel } from "@prisma/client";
 import { prisma } from "@/lib/db/client";
@@ -100,7 +101,7 @@ export class ChannelError extends Error {}
 
 export type ChannelInput = { kind: "slack" | "webhook"; name: string; url: string; events: string[]; enabled?: boolean };
 
-function checkUrl(kind: "slack" | "webhook", raw: string): URL {
+async function checkUrl(kind: "slack" | "webhook", raw: string): Promise<URL> {
   let url: URL;
   try {
     url = new URL(raw.trim());
@@ -114,10 +115,20 @@ function checkUrl(kind: "slack" | "webhook", raw: string): URL {
   return url;
 }
 
+/** In production the host must resolve to public addresses only (no internal services, no cloud metadata). */
+async function assertPublicInProduction(url: string) {
+  if (process.env.NODE_ENV !== "production") return;
+  try {
+    await assertPublicUrl(url);
+  } catch (error) {
+    throw new ChannelError(error instanceof Error ? error.message : "The URL must point at a public address.");
+  }
+}
+
 const hint = (url: URL) => `${url.hostname}/…${url.pathname.slice(-6)}`;
 
 export async function createChannel(orgId: string, userId: string | null, input: ChannelInput): Promise<{ channel: NotificationChannel; signingSecret: string | null }> {
-  const url = checkUrl(input.kind, input.url);
+  const url = await checkUrl(input.kind, input.url);
   const events = input.events.filter(isEventType);
   if (events.length === 0) throw new ChannelError("Choose at least one event to send.");
   const signingSecret = input.kind === "webhook" ? `whsec_${randomToken(24)}` : null;
@@ -142,7 +153,7 @@ export async function updateChannel(orgId: string, channelId: string, patch: { n
   if (!current) return null;
   const events = patch.events?.filter(isEventType);
   if (events && events.length === 0) throw new ChannelError("Choose at least one event to send.");
-  const url = patch.url ? checkUrl(current.kind as "slack" | "webhook", patch.url) : null;
+  const url = patch.url ? await checkUrl(current.kind as "slack" | "webhook", patch.url) : null;
   return prisma.notificationChannel.update({
     where: { id: current.id },
     data: {
@@ -196,6 +207,8 @@ function slackBody(event: OrgEvent) {
 /** Post one event to one channel. Throws on failure so the job is retried. */
 export async function deliverToChannel(channel: NotificationChannel, event: OrgEvent, fetchImpl: typeof fetch = fetch): Promise<void> {
   const url = decryptSecret(channel.urlCiphertext);
+  // DNS can change after the URL was saved: check again right before sending.
+  await assertPublicInProduction(url);
   const body = JSON.stringify(channel.kind === "slack" ? slackBody(event) : event);
   const headers: Record<string, string> = { "content-type": "application/json", "user-agent": "STEVE-Webhooks/1" };
   if (channel.kind === "webhook") {

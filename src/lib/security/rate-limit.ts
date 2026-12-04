@@ -9,7 +9,7 @@ import { AppError } from "@/lib/utils/error";
  * all limits off with RATE_LIMITS=off (tests, local load testing).
  */
 
-export type RateLimitBucket = "auth" | "run_start" | "upload" | "approval" | "api_read" | "api_write" | "hook";
+export type RateLimitBucket = "auth" | "run_start" | "upload" | "approval" | "api_read" | "api_write" | "hook" | "company_create";
 
 const DEFAULTS: Record<RateLimitBucket, { limit: number; windowSeconds: number }> = {
   auth: { limit: 20, windowSeconds: 15 * 60 }, //         sign-in attempts per IP
@@ -18,7 +18,8 @@ const DEFAULTS: Record<RateLimitBucket, { limit: number; windowSeconds: number }
   approval: { limit: 120, windowSeconds: 60 }, //          approval decisions and answers per user
   api_read: { limit: 600, windowSeconds: 60 }, //          public API reads per key
   api_write: { limit: 30, windowSeconds: 60 }, //          public API run starts per key
-  hook: { limit: 120, windowSeconds: 60 } //               inbound webhook deliveries per endpoint
+  hook: { limit: 120, windowSeconds: 60 }, //              inbound webhook deliveries per endpoint
+  company_create: { limit: 10, windowSeconds: 60 * 60 } // new companies per user (each has its own daily model budget)
 };
 
 export function rateLimitConfig(bucket: RateLimitBucket, env: NodeJS.ProcessEnv = process.env) {

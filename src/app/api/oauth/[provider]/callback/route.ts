@@ -24,7 +24,7 @@ export async function GET(request: Request, context: RouteContext) {
   };
 
   const session = await getSession();
-  if (!session.user) return back(`/login?next=${encodeURIComponent("/")}`);
+  if (!session.user) return back("/sign-in");
   if (!isOAuthProvider(provider)) return back("/?oauth_error=unknown_provider");
   const providerError = url.searchParams.get("error");
   if (providerError) return back(`/?oauth_error=${encodeURIComponent(providerError)}`);

@@ -10,6 +10,9 @@ import type {
   ArtifactDetail,
   Company,
   Department,
+  Integration,
+  Memory,
+  MemoryScopeOption,
   Message,
   Overview,
   Plan,
@@ -22,6 +25,9 @@ import type {
   Usage
 } from "./domain";
 import type {
+  ConnectIntegrationRequest,
+  CreateMemoryRequest,
+  UpdateMemoryRequest,
   createCompanyRequest,
   createPlanRequest,
   decideApprovalRequest,
@@ -94,6 +100,7 @@ export function createApiClient(options: ClientOptions = {}) {
   const get = <T,>(path: string, query?: Query) => request<T>("GET", path, undefined, query);
   const post = <T,>(path: string, body: unknown = {}) => request<T>("POST", path, body);
   const patch = <T,>(path: string, body: unknown) => request<T>("PATCH", path, body);
+  const del = <T,>(path: string) => request<T>("DELETE", path);
   const org = (orgId: string) => `/api/orgs/${encodeURIComponent(orgId)}`;
 
   /** Subscribe to an SSE endpoint with EventSource (auto-reconnects with Last-Event-ID). */
@@ -172,6 +179,21 @@ export function createApiClient(options: ClientOptions = {}) {
     settings: {
       policy: (orgId: string, agentId?: string) => get<AgentPolicyView>(`${org(orgId)}/settings/agent-policy`, { agentId }),
       updatePolicy: (orgId: string, body: UpdateAgentPolicyRequest) => patch<PolicyRecord>(`${org(orgId)}/settings/agent-policy`, body)
+    },
+    integrations: {
+      list: (orgId: string) => get<{ sandboxEnabled: boolean; integrations: Integration[] }>(`${org(orgId)}/integrations`),
+      get: (orgId: string, provider: string) => get<Integration>(`${org(orgId)}/integrations/${encodeURIComponent(provider)}`),
+      connect: (orgId: string, provider: string, body: ConnectIntegrationRequest) => post<Integration>(`${org(orgId)}/integrations/${encodeURIComponent(provider)}/connect`, body),
+      disconnect: (orgId: string, provider: string) => post<Integration>(`${org(orgId)}/integrations/${encodeURIComponent(provider)}/disconnect`),
+      check: (orgId: string, provider: string) => post<Integration>(`${org(orgId)}/integrations/${encodeURIComponent(provider)}/check`),
+      oauthUrl: (orgId: string, provider: string) => `${base}${org(orgId)}/integrations/${encodeURIComponent(provider)}/oauth`
+    },
+    memory: {
+      list: (orgId: string, query: { status?: "active" | "proposed"; scope?: string; q?: string } = {}) =>
+        get<{ memories: Memory[]; scopes: MemoryScopeOption[] }>(`${org(orgId)}/memory`, query),
+      create: (orgId: string, body: CreateMemoryRequest) => post<{ memory: Memory; replaced: string | null }>(`${org(orgId)}/memory`, body),
+      update: (orgId: string, memoryId: string, body: UpdateMemoryRequest) => patch<{ memory: Memory }>(`${org(orgId)}/memory/${memoryId}`, body),
+      remove: (orgId: string, memoryId: string) => del<{ deleted: true }>(`${org(orgId)}/memory/${memoryId}`)
     },
     conversations: {
       list: (orgId: string) => get<Thread[]>(`${org(orgId)}/conversations`),

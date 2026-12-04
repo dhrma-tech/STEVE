@@ -417,19 +417,7 @@ export const messageSchema = z.object({
 });
 export type Message = z.infer<typeof messageSchema>;
 
-// ── Memory and usage ──────────────────────────────────────────────────────────
-
-export const memorySchema = z.object({
-  id: idSchema,
-  scope: z.string(),
-  key: z.string(),
-  value: z.string(),
-  status: z.enum(["active", "proposed"]),
-  confidence: z.number().nullable(),
-  source: z.string(),
-  updatedAt: isoDateSchema
-});
-export type Memory = z.infer<typeof memorySchema>;
+// ── Usage ──────────────────────────────────────────────────────────
 
 export const costBreakdownSchema = z.object({ key: z.string(), label: z.string(), costCents: centsSchema, tokens: z.number(), runs: z.number().int() });
 
@@ -510,3 +498,63 @@ export const oneTapPreviewSchema = z.object({
   payload: z.record(z.string(), z.unknown())
 });
 export type OneTapPreview = z.infer<typeof oneTapPreviewSchema>;
+
+// ── Integrations (GET /api/orgs/:orgId/integrations) ──────────────────────────
+
+/** live: credentials set, tools call the real API · sandbox: no credentials, actions are recorded and nothing is sent ·
+ *  off: no credentials and sandbox mode is off (production default). */
+export const integrationModeSchema = z.enum(["live", "sandbox", "off"]);
+export type IntegrationMode = z.infer<typeof integrationModeSchema>;
+
+export const integrationActionSchema = z.object({
+  id: idSchema,
+  tool: z.string(),
+  summary: z.string(),
+  mode: z.enum(["live", "sandbox"]),
+  /** recorded: a sandbox action (nothing was sent) · completed / failed: a live call's outcome. */
+  status: z.enum(["recorded", "completed", "failed"]),
+  sessionId: z.string().nullable(),
+  createdAt: isoDateSchema
+});
+export type IntegrationAction = z.infer<typeof integrationActionSchema>;
+
+export const integrationSchema = z.object({
+  provider: z.string(),
+  label: z.string(),
+  category: z.string(),
+  description: z.string(),
+  departments: z.array(z.string()),
+  tools: z.array(z.string()),
+  mode: integrationModeSchema,
+  /** The provider's own sign-in (OAuth) is available on this server. */
+  oauth: z.boolean(),
+  credentials: z.array(z.object({ field: z.string(), label: z.string(), required: z.boolean(), stored: z.boolean(), fromEnvironment: z.boolean() })),
+  settings: z.array(
+    z.object({ field: z.string(), label: z.string(), kind: z.enum(["text", "url", "email"]), required: z.boolean(), placeholder: z.string().nullable(), value: z.string().nullable() })
+  ),
+  lastCheck: z.object({ ok: z.boolean(), message: z.string(), at: isoDateSchema }).nullable(),
+  /** What agents did through it, newest first (sandbox records and live outside actions). */
+  actions: z.array(integrationActionSchema)
+});
+export type Integration = z.infer<typeof integrationSchema>;
+
+// ── Memory (GET /api/orgs/:orgId/memory) ──────────────────────────────────────
+
+export const memoryStatusSchema = z.enum(["active", "proposed"]);
+export const memorySchema = z.object({
+  id: idSchema,
+  /** "org", "department:<slug>" or "agent:<id>". */
+  scope: z.string(),
+  scopeLabel: z.string(),
+  key: z.string(),
+  value: z.string(),
+  /** active: agents use it · proposed: learned from a run, waiting for the founder. */
+  status: memoryStatusSchema,
+  confidence: z.number().nullable(),
+  source: z.string().nullable(),
+  sourceRunId: z.string().nullable(),
+  updatedAt: isoDateSchema,
+  history: z.array(z.object({ value: z.string(), source: z.string().nullable(), createdAt: isoDateSchema }))
+});
+export type Memory = z.infer<typeof memorySchema>;
+export type MemoryScopeOption = { value: string; label: string };

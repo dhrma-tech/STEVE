@@ -1,15 +1,11 @@
-import { z } from "zod";
+import { createMemoryRequest } from "@/contracts/requests";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
 import { requireOrgMember, requireOrgWriter } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/client";
-import { isValidScope, listMemories, MAX_VALUE_LENGTH, remember } from "@/lib/memory/store";
+import { isValidScope, listMemories, remember } from "@/lib/memory/store";
 
-const createSchema = z.object({
-  scope: z.string().trim().min(1).max(120).default("org"),
-  key: z.string().trim().min(1).max(120),
-  value: z.string().trim().min(1).max(MAX_VALUE_LENGTH)
-});
+const createSchema = createMemoryRequest;
 
 type RouteContext = { params: Promise<{ orgId: string }> };
 

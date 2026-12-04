@@ -1,15 +1,14 @@
-import { dataResponse, errorResponse } from "@/lib/api/responses";
+import { dataResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
-import { getIntegrationDetail } from "@/lib/integrations/data";
+import { getIntegration } from "@/lib/integrations/data";
 
 type RouteContext = { params: Promise<{ orgId: string; provider: string }> };
 
+/** One integration. → Integration */
 export async function GET(_request: Request, context: RouteContext) {
   try {
     const { orgId, provider } = await context.params;
-    const data = await getIntegrationDetail(orgId, provider);
-    if (!data) return errorResponse("NOT_FOUND", "Integration not found.", 404);
-    return dataResponse(data);
+    return dataResponse(await getIntegration(orgId, provider));
   } catch (error) {
     return routeError(error);
   }

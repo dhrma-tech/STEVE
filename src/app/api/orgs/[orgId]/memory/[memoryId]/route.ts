@@ -1,18 +1,10 @@
-import { z } from "zod";
+import { updateMemoryRequest } from "@/contracts/requests";
 import { dataResponse, errorResponse } from "@/lib/api/responses";
 import { routeError } from "@/lib/api/route-errors";
 import { requireOrgWriter } from "@/lib/auth/session";
-import { deleteMemory, MAX_VALUE_LENGTH, updateMemory } from "@/lib/memory/store";
+import { deleteMemory, updateMemory } from "@/lib/memory/store";
 
-const patchSchema = z
-  .object({
-    value: z.string().trim().min(1).max(MAX_VALUE_LENGTH).optional(),
-    key: z.string().trim().min(1).max(120).optional(),
-    scope: z.string().trim().min(1).max(120).optional(),
-    /** Accept a proposed memory so agents start using it. */
-    approve: z.boolean().optional()
-  })
-  .refine((body) => Object.keys(body).length > 0, "Nothing to change.");
+const patchSchema = updateMemoryRequest;
 
 type RouteContext = { params: Promise<{ orgId: string; memoryId: string }> };
 

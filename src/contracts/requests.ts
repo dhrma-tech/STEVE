@@ -132,3 +132,33 @@ export const updateAgentPolicyRequest = z.object({
   alwaysAsk: z.array(z.string().trim().min(1)).max(50).optional()
 });
 export type UpdateAgentPolicyRequest = z.infer<typeof updateAgentPolicyRequest>;
+
+/** POST /integrations/:provider/connect (owners and admins). Credentials are stored encrypted and never returned. */
+export const connectIntegrationRequest = z.object({
+  credentials: z.record(z.string().max(60), z.string().max(4000)).default({}),
+  settings: z.record(z.string().max(60), z.string().max(500)).default({})
+});
+export type ConnectIntegrationRequest = z.input<typeof connectIntegrationRequest>;
+
+/** Memory (GET/POST /memory, PATCH/DELETE /memory/:memoryId). */
+export const listMemoryQuery = z.object({
+  status: z.enum(["active", "proposed"]).optional(),
+  scope: z.string().trim().max(120).optional(),
+  q: z.string().trim().max(200).optional()
+});
+export const createMemoryRequest = z.object({
+  scope: z.string().trim().min(1).max(120).default("org"),
+  key: z.string().trim().min(1).max(120),
+  value: z.string().trim().min(1).max(2000)
+});
+export const updateMemoryRequest = z
+  .object({
+    value: z.string().trim().min(1).max(2000).optional(),
+    key: z.string().trim().min(1).max(120).optional(),
+    scope: z.string().trim().min(1).max(120).optional(),
+    /** Accept a proposed memory so agents start using it. */
+    approve: z.boolean().optional()
+  })
+  .refine((body) => Object.keys(body).length > 0, "Nothing to change.");
+export type CreateMemoryRequest = z.input<typeof createMemoryRequest>;
+export type UpdateMemoryRequest = z.input<typeof updateMemoryRequest>;

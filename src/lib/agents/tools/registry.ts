@@ -15,6 +15,7 @@ import { apifySearchProspectsTool, apifyRunActorTool } from "./apify";
 import { posthogGetEventsTool, sentryListIssuesTool } from "./monitoring";
 import { supabaseListTablesTool, supabaseRunQueryTool, supabaseCreateBucketTool } from "./supabase";
 import { supportListThreadsTool, supportCreateThreadTool, supportReplyToThreadTool } from "./support";
+import { withIntegrationMode } from "@/lib/integrations/mode";
 
 export type ToolsetOptions = {
   /**
@@ -113,7 +114,9 @@ function buildFullToolset(skillKeys: string[]): AgentTool[] {
     tools.push(supportListThreadsTool, supportCreateThreadTool, supportReplyToThreadTool);
   }
 
-  return tools;
+  // Integration tools follow the company's mode: live with credentials, recorded sandbox actions without
+  // (src/lib/integrations/mode.ts). STEVE's own tools are returned as they are.
+  return tools.map(withIntegrationMode);
 }
 
 export type { AgentTool, ToolContext, ToolDefinition } from "./types";

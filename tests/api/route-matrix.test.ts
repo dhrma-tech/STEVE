@@ -69,7 +69,8 @@ beforeAll(async () => {
 
 describe("route matrix", () => {
   it("covers every route file", () => {
-    expect(routes.length).toBeGreaterThan(140);
+    // Handlers counted per method across ~105 route files (legacy settings routes were removed 2026-12-04).
+    expect(routes.length).toBeGreaterThan(120);
   });
 
   it("refuses callers without a session", async () => {
