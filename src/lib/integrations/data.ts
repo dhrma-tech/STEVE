@@ -4,7 +4,7 @@ import { deleteOrgCredentials, getOrgCredential, integrationSettings, readOrgCre
 import { audit } from "@/lib/security/audit";
 import { assertPublicUrl } from "@/lib/security/outbound-url";
 import { oauthAvailable } from "@/lib/integrations/oauth";
-import { buildToolset } from "@/lib/agents/tools/registry";
+import { toolByName } from "@/lib/agents/tools/registry";
 import { defaultLimits, RunBudget } from "@/lib/agents/policy/limits";
 import { NotFoundError, ValidationError } from "@/lib/utils/error";
 import type { Integration, IntegrationAction } from "@/contracts/domain";
@@ -204,8 +204,3 @@ export async function checkIntegration(params: { orgId: string; provider: string
   return view(params.orgId, entry);
 }
 
-/** Look a tool up by name across every integration (the check runs it outside any agent). */
-function toolByName(name: string) {
-  const all = buildToolset(["github-repository", "vercel-preview", "postiz-social", "email-outbound", "stripe-billing", "apify-scraping", "monitoring-ops", "supabase-database", "support-inbox"]);
-  return all.find((tool) => tool.definition.name === name) ?? null;
-}

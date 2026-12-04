@@ -161,3 +161,31 @@ describe("expiry and cancellation", () => {
     expect(await statusOf(b.approval.id)).toBe("pending");
   });
 });
+
+describe("racing answers (audit F-16)", () => {
+  it("never leaves a 'for this run' grant behind when a deny wins", async () => {
+    for (let round = 0; round < 6; round++) {
+      await resetDb();
+      const { approval, run, resolve } = await pendingApproval();
+      await Promise.all([resolve({ scope: "run" }), resolve({ decision: "deny" })]);
+      const grants = parseGrants((await getRun(run.id))!);
+      if ((await statusOf(approval.id)) === "denied") expect(grants.has("github_push_file")).toBe(false);
+      else expect(grants.has("github_push_file")).toBe(true);
+    }
+  });
+});
+
+describe("edit and approve (audit F-15)", () => {
+  it("refuses an edited call that is not valid for its tool, and accepts a valid edit", async () => {
+    const { decideApproval } = await import("@/lib/agents/policy/approval-inbox");
+    const { approval } = await pendingApproval("github_push_file");
+    const invalid = await decideApproval({ orgId: ORG, approvalId: approval.id, userId: USER, role: "owner", action: "approve", editedInput: { path: 42 } });
+    expect(invalid.kind).toBe("invalid");
+    expect(await statusOf(approval.id)).toBe("pending");
+    const valid = await decideApproval({
+      orgId: ORG, approvalId: approval.id, userId: USER, role: "owner", action: "approve",
+      editedInput: { repo: "acme/site", path: "a.ts", content: "x", message: "edit", branch: "main" }
+    });
+    expect(valid.kind).toBe("ok");
+  });
+});

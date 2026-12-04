@@ -4,6 +4,8 @@ import { classifyToolCall, ALWAYS_ASK_RISKS, type ToolRisk } from "./risk";
 import { resolveApproval, type ApprovalScope, type ResolveResult } from "./approvals";
 import { verifyOneTapToken } from "./one-tap";
 import { REDACTED } from "./sanitize";
+import { toolByName } from "../tools/registry";
+import { validateToolInput } from "../tools/validate";
 
 /**
  * The founder's approvals inbox: every tool call waiting for a person, across all runs, with what it will do and
@@ -111,6 +113,12 @@ export async function decideApproval(params: {
     const order: ToolRisk[] = ["read", "write_internal", "delegate", "external_write", "destructive", "external_comms", "spend"];
     if (order.indexOf(edited) > order.indexOf(original)) {
       return { kind: "invalid", message: `The edit makes this a riskier call (${edited.replace("_", " ")}). Deny it instead and let the agent ask again.` };
+    }
+    // The edited call must still be a valid call of the same tool: it runs exactly as approved, without going back to the model.
+    const tool = toolByName(approval.toolName ?? "");
+    if (tool) {
+      const check = validateToolInput(tool.definition, params.editedInput);
+      if (!check.ok) return { kind: "invalid", message: `The edited call is not valid for ${approval.toolName}: ${check.error.replace(/^Error:\s*/, "")}` };
     }
     const saved = await prisma.approval.updateMany({ where: { id: approval.id, status: "pending" }, data: { editedPayloadJson: json } });
     if (saved.count === 0) return { kind: "already_resolved", status: approval.status };

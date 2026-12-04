@@ -121,16 +121,12 @@ export async function resolveApproval(params: {
   const toolName = approval.toolName ?? "";
   let applied: ApprovalScope = "once";
   if (params.decision === "approve" && requested !== "once" && !ALWAYS_ASK_RISKS.has(risk) && toolName) {
-    if (requested === "run") {
-      await addRunGrant(run.rootRunId, toolName);
-      applied = "run";
-    } else if (approval.requestedByAgentId) {
-      await addAutoApprove(params.orgId, approval.requestedByAgentId, toolName);
-      applied = "always";
-    }
+    if (requested === "run") applied = "run";
+    else if (approval.requestedByAgentId) applied = "always";
   }
 
-  // Only the first answer counts, even if two people click at the same moment.
+  // Only the first answer counts, even if two people click at the same moment. The wider grant is written only by
+  // the answer that won, so a losing "approve for this run" never leaves a grant behind a deny.
   const updated = await prisma.approval.updateMany({
     where: { id: approval.id, status: "pending" },
     data: {
@@ -144,6 +140,8 @@ export async function resolveApproval(params: {
     const current = await prisma.approval.findUnique({ where: { id: approval.id } });
     return { kind: "already_resolved", status: current?.status ?? "resolved" };
   }
+  if (applied === "run") await addRunGrant(run.rootRunId, toolName);
+  if (applied === "always" && approval.requestedByAgentId) await addAutoApprove(params.orgId, approval.requestedByAgentId, toolName);
 
   await enqueueAdvance(run.id);
   await audit({

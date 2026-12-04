@@ -53,6 +53,8 @@ export const envSchema = z.object({
   ALLOW_GLOBAL_TOOL_CREDENTIALS: flag,
   ENABLE_SANDBOX_LOGIN: flag,
   DAILY_BRIEFINGS: oneOf(["on", "off"]),
+  BRIEFING_HOUR: nonNegativeInt,
+  INTEGRATIONS_SANDBOX: oneOf(["on", "off", "1", "0", "true", "false"]),
   OLLAMA_URL: z.preprocess(blankToUndefined, z.string().url().optional()),
   DEMO_MODEL: oneOf(["scripted"])
 });

@@ -119,4 +119,11 @@ function buildFullToolset(skillKeys: string[]): AgentTool[] {
   return tools.map(withIntegrationMode);
 }
 
+const ALL_SKILLS = ["github-repository", "vercel-preview", "postiz-social", "email-outbound", "stripe-billing", "apify-scraping", "monitoring-ops", "supabase-database", "support-inbox"];
+
+/** Any tool by name, whatever skills an agent has (for checks outside a run: approval edits, integration checks). */
+export function toolByName(name: string): AgentTool | null {
+  return buildFullToolset(ALL_SKILLS).find((tool) => tool.definition.name === name) ?? (name === "propose_plan" ? proposePlanTool : null);
+}
+
 export type { AgentTool, ToolContext, ToolDefinition } from "./types";

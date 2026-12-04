@@ -6,11 +6,6 @@ function isOn(value: string | undefined): boolean {
   return TRUTHY.has((value ?? "").trim().toLowerCase());
 }
 
-/** Gate for the v2 orchestrator (durable runs, policy engine). Off by default. */
-export function isOrchestratorV2Enabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return isOn(env.ORCHESTRATOR_V2);
-}
-
 /** Global kill switch: while on, no agent run may start or continue. */
 export function isAgentExecutionPaused(env: NodeJS.ProcessEnv = process.env): boolean {
   return isOn(env.AGENTS_PAUSED);
