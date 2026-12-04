@@ -33,7 +33,8 @@ describe("session cookies", () => {
     const [encoded, signature] = cookie.split(".");
     const forged = Buffer.from(JSON.stringify({ userId: "someone_else", issuedAt: Date.now() })).toString("base64url");
     expect(verifyPayload(`${forged}.${signature}`)).toBeNull();
-    expect(verifyPayload(`${encoded}.x${signature!.slice(1)}`)).toBeNull();
+    // Change the first character to a different one (a fixed "x" fails 1 time in 64, when the signature starts with x).
+    expect(verifyPayload(`${encoded}.${signature![0] === "A" ? "B" : "A"}${signature!.slice(1)}`)).toBeNull();
   });
 
   it("logout everywhere revokes every cookie issued before it", async () => {

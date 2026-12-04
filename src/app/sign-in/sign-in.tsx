@@ -7,12 +7,23 @@ import { useEffect, useState } from "react";
 import type { Session } from "@/contracts/domain";
 import { api, ApiError, errorMessage } from "@/lib/client/api";
 import { keys, useSession } from "@/lib/client/queries";
+import { safeNext } from "@/lib/client/redirect";
 import { Button } from "@/ui/button";
 import { Field, Input } from "@/ui/field";
 
+const OAUTH_ERRORS: Record<string, string> = {
+  github_not_configured: "GitHub sign-in is not set up on this server.",
+  github_config: "GitHub sign-in is not set up on this server.",
+  github_state: "GitHub sign-in expired or was started in another tab. Try again.",
+  github_token: "GitHub did not confirm the sign-in. Try again.",
+  github_profile: "Could not read your GitHub profile. Try again.",
+  github_callback: "GitHub sign-in failed. Try again."
+};
+
 /** Where a signed-in person goes: back where they were headed, or their company, or company setup. */
 export function destination(session: Session, next: string | null): string {
-  if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+  const safe = safeNext(next);
+  if (safe) return safe;
   const active = session.companies.find((c) => c.id === session.activeCompanyId) ?? session.companies[0];
   if (!active) return "/start";
   return active.status === "active" ? `/c/${active.id}` : `/start?company=${active.id}`;
@@ -29,6 +40,7 @@ export function SignIn() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
   const next = params.get("next");
+  const oauthError = OAUTH_ERRORS[params.get("error") ?? ""] ?? null;
 
   useEffect(() => {
     if (session.data?.user) router.replace(destination(session.data, next));
@@ -78,7 +90,7 @@ export function SignIn() {
                 <Field label="Your name" error={fieldErrors.displayName?.[0]}>
                   {(props) => <Input {...props} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />}
                 </Field>
-                <Field label="Email" error={fieldErrors.email?.[0]} hint="Used to find your workspace next time. No password.">
+                <Field label="Email" error={fieldErrors.email?.[0]} hint="Your guest workspace stays with this browser. No password.">
                   {(props) => <Input {...props} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />}
                 </Field>
                 <Button type="submit" variant="primary" busy={busy}>
@@ -89,9 +101,9 @@ export function SignIn() {
             {!data?.githubSignInEnabled && !data?.guestSignInEnabled ? (
               <p className="text-small text-ink-2">Sign-in is not configured on this server. Set GitHub OAuth credentials, or enable guest sign-in.</p>
             ) : null}
-            {error ? (
+            {error || oauthError ? (
               <p role="alert" className="text-small text-fail">
-                {error}
+                {error ?? oauthError}
               </p>
             ) : null}
           </div>

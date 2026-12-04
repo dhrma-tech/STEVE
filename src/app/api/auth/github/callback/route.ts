@@ -106,7 +106,7 @@ export async function GET(request: Request) {
 }
 
 function fail(url: URL, reason: string) {
-  const response = NextResponse.redirect(new URL(`/login?error=${reason}`, url.origin));
+  const response = NextResponse.redirect(new URL(`/sign-in?error=${reason}`, url.origin));
   response.cookies.set(githubStateCookieName, "", { path: "/", maxAge: 0 });
   return response;
 }

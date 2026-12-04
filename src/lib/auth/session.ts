@@ -219,25 +219,10 @@ function signatureFor(encodedPayload: string) {
     .digest("base64url");
 }
 
+/** Where a person lands after signing in: their company, company setup, or creating one. */
 export function destinationForSession(session: SessionShape) {
-  if (!session.user) {
-    return "/login";
-  }
-
-  if (session.user.onboardingStatus !== "complete") {
-    return "/questions";
-  }
-
+  if (!session.user) return "/sign-in";
   const activeOrg = session.organizations.find((organization) => organization.id === session.activeOrgId) ?? session.organizations[0];
-
-  if (!activeOrg) {
-    return "/questions";
-  }
-
-  if (activeOrg.status !== "active" || activeOrg.designOnboardingStatus !== "complete") {
-    return links.setup(activeOrg.id);
-  }
-
-  return links.company(activeOrg.id);
+  if (!activeOrg) return "/start";
+  return activeOrg.status === "active" ? links.company(activeOrg.id) : links.setup(activeOrg.id);
 }
-
