@@ -8,6 +8,15 @@ const EMAIL = process.env.E2E_EMAIL ?? "founder@northwind.demo";
 mkdirSync(SHOTS, { recursive: true });
 
 async function axe(page: Page, label: string) {
+  // Let entrance fades finish: mid-fade text is blended with the background and reads as low contrast.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined))
+    )
+  );
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   const serious = result.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   for (const v of serious) console.log(`[axe] ${label}: ${v.id} (${v.impact}) ${v.nodes.length}× ${v.nodes[0]?.target.join(" ")}`);

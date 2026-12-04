@@ -310,4 +310,7 @@ Unit tests cover the trace model, plan layering and number formatting.
 - `next dev --webpack` does not work: webpack also bundles `instrumentation.ts` for the edge runtime, which pulls in `pg`.
   The project is Turbopack-only.
 - E2E: `pnpm db:local`, `pnpm db:seed`, `DEMO_MODEL=scripted pnpm dev`, then `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e`.
+- `pnpm db:local` started detached (no terminal) can exit silently; the worker then logs `claim failed` (ECONNREFUSED) twice a
+  second. Run Postgres as a service instead: `node_modules/.pnpm/@embedded-postgres+windows-x64@*/node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe start -D .pgdata -o "-p 54320" -w` (stop with `pg_ctl stop -D .pgdata`).
+- `pnpm start` (production) refuses to boot without `ANTHROPIC_API_KEY`; without a key, run `DEMO_MODEL=scripted pnpm dev`.
 
