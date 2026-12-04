@@ -48,7 +48,7 @@ export default async function setup(project: TestProject) {
     const port = await freePort();
     // persistent: true so the library does not delete the directory itself on stop (that throws EBUSY on Windows while
     // files are still being released); teardown removes it below, best effort.
-    cluster = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true, onLog: () => undefined });
+    cluster = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true, initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog: () => undefined });
     await cluster.initialise();
     await cluster.start();
     adminUrl = `postgresql://postgres:postgres@localhost:${port}/postgres`;
@@ -57,7 +57,8 @@ export default async function setup(project: TestProject) {
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${TEMPLATE_DB} WITH (FORCE)`);
-  await admin.query(`CREATE DATABASE ${TEMPLATE_DB}`);
+  // UTF-8 whatever the OS locale (a Windows cluster defaults to WIN1252 and rejects characters like "→" or emoji).
+  await admin.query(`CREATE DATABASE ${TEMPLATE_DB} ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C' TEMPLATE template0`);
   await admin.end();
   await applyMigrationSql(withDatabase(adminUrl, TEMPLATE_DB));
 

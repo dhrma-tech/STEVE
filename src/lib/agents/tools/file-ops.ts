@@ -98,8 +98,10 @@ export const writeFileTool: AgentTool = {
       planId: run?.planId ?? null,
       agentId: ctx.agentId,
       departmentId: agent?.departmentId ?? null,
+      // Work handed over by a teammate is reviewed through the teammate's own deliverable.
+      reviewStatus: run?.kind === "delegation" || run?.kind === "consult" ? "not_required" : "pending_review",
       // One artifact per file per run tree; a later write in the same work updates it.
-      dedupeKey: `file:${result.file.id}:${run?.rootRunId ?? ctx.sessionId}`
+      dedupeKey:`file:${result.file.id}:${run?.rootRunId ?? ctx.sessionId}`
     });
     return `${result.created ? "Created" : "Updated"} "${result.file.path}" (version ${result.version}, ${result.file.sizeBytes} bytes). Artifact ${artifact.id}.`;
   }

@@ -141,10 +141,8 @@ export async function maybeExtractAndSaveBrandKit(
   try {
     // Find the last occurrence of "companyName" then walk back to its opening brace
     const keyIdx = aiOutput.lastIndexOf('"companyName"');
-    if (keyIdx === -1) {
-      log.warn("brand kit extraction failed", { sessionId, reason: "companyName key not found" });
-      return;
-    }
+    // Most design work does not restate the brand kit; only an answer that contains one is parsed.
+    if (keyIdx === -1) return;
 
     let braceStart = keyIdx;
     while (braceStart > 0 && aiOutput[braceStart] !== "{") braceStart--;

@@ -51,7 +51,7 @@ const DELIVERABLES: Record<string, { path: string; title: string; body: (request
   design: {
     path: "design/brand-direction.md",
     title: "Brand direction",
-    body: (r) => `# Brand direction\n\n${DEMO_MARK}\n\n**Request:** ${r}\n\n- Personality: calm, precise, trustworthy\n- Primary #1F4E79, accent #E8A33D, neutral #F4F2EE\n- Type: Inter for UI, Source Serif for long-form\n- Logo: a single wordmark, no symbol at launch`
+    body: (r) => `# Brand direction\n\n${DEMO_MARK}\n\n**Request:** ${r}\n\n- Personality: calm, precise, trustworthy\n- Primary #1F4E79, accent #E8A33D, neutral #F4F2EE\n- Type: Inter for UI, Source Serif for long-form\n- Logo: a single wordmark, no symbol at launch\n\n## Brand kit\n\n\`\`\`json\n${JSON.stringify({ companyName: "The company", colors: { primary: "#1F4E79", accent: "#E8A33D", neutral: "#F4F2EE" }, typography: { heading: "Source Serif", body: "Inter" } }, null, 2)}\n\`\`\``
   },
   support: {
     path: "support/help-center-outline.md",
@@ -152,33 +152,87 @@ export const defaultBrain: Brain = (req) => {
     return { toolCalls: [{ name: "finish_run", input: { status: "done", summary: "The work meets its acceptance criteria.", findings: [] } }] };
   }
 
-  // A department agent with workspace tools.
+  // A department agent with workspace tools. Each department follows a short script of real tool calls. Marketing
+  // consults Design first (ask_agent); Sales hands part of its work to Support (delegate_agent) and drafts an email to
+  // a prospect, which waits for the founder's approval like any outside action. Delegated work writes its own note
+  // and hands back with finish_run.
   if (has("write_file")) {
     const dept = departmentOf(req.system) ?? "operations";
     const deliverable = DELIVERABLES[dept] ?? DELIVERABLES.operations!;
-    if (req.turn === 0) {
-      return {
-        text: `Working on the ${deliverable.title.toLowerCase()}.`,
-        toolCalls: [{ name: "write_file", input: { path: deliverable.path, content: deliverable.body(req.request.slice(0, 400)), summary: `${deliverable.title} (demo)` } }]
-      };
-    }
-    if (has("finish_run")) {
-      return {
+    const delegated = /\nDelegated by: /.test(req.request);
+    const write = (path: string, content: string, title: string): ScriptedAnswer => ({
+      text: `Working on the ${title.toLowerCase()}.`,
+      toolCalls: [{ name: "write_file", input: { path, content, summary: `${title} (demo)` } }]
+    });
+    const finish = (path: string, title: string, findings: string[] = []): ScriptedAnswer =>
+      has("finish_run")
+        ? {
+            toolCalls: [
+              {
+                name: "finish_run",
+                input: {
+                  status: "done",
+                  summary: `${title} written to ${path}.`,
+                  artifacts: [{ type: "file", ref: path, title }],
+                  findings,
+                  nextSteps: ["Review the draft and request changes where needed."]
+                }
+              }
+            ]
+          }
+        : { text: `${title} is ready at \`${path}\`. ${DEMO_MARK}` };
+
+    let script: ScriptedAnswer[];
+    if (delegated) {
+      const path = `${dept}/objection-answers.md`;
+      const body = `# Objection answers\n\n${DEMO_MARK}\n\n${req.request.slice(0, 500)}\n\n## Answers\n- **Price:** one hour saved a week pays for the Team plan.\n- **Data access:** read-only connections, revocable at any time.\n- **Setup time:** the first brief arrives the same day.`;
+      script = [write(path, body, "Objection answers"), finish(path, "Objection answers")];
+    } else {
+      const own = write(deliverable.path, deliverable.body(req.request.slice(0, 400)), deliverable.title);
+      const done = finish(deliverable.path, deliverable.title, dept === "sales" ? ["Ops leads reply most often to short emails sent on Tuesday mornings."] : []);
+      // Design states the brand kit in its final answer, where the engine picks it up as the company's Brand Kit.json.
+      if (dept === "design") done.text = `Brand kit:\n\n\`\`\`json\n${JSON.stringify({ companyName: "The company", colors: { primary: "#1F4E79", accent: "#E8A33D" }, typography: { heading: "Source Serif", body: "Inter" } })}\n\`\`\``;
+      const email: ScriptedAnswer = {
+        text: "Drafting the first outreach email. It goes out only after the founder approves it.",
         toolCalls: [
           {
-            name: "finish_run",
-            input: {
-              status: "done",
-              summary: `${deliverable.title} written to ${deliverable.path}.`,
-              artifacts: [{ type: "file", ref: deliverable.path, title: deliverable.title }],
-              findings: [],
-              nextSteps: ["Review the draft and request changes where needed."]
-            }
+            name: "email_send",
+            input: { to: "ops-lead@prospect.example", subject: "Your weekly numbers, without the dashboard", body: `Hi,\n\nWould a two-minute demo help?\n\n${DEMO_MARK}` }
           }
         ]
       };
+      const wantsEmail = has("email_send") && (dept === "sales" || /\bemail\b/i.test(req.request));
+      if (dept === "marketing" && has("ask_agent")) {
+        script = [
+          { text: "Checking the brand direction with Design first.", toolCalls: [{ name: "ask_agent", input: { agentSlug: "design-default", question: "Which colours and tone should the launch plan use?" } }] },
+          own,
+          done
+        ];
+      } else if (dept === "sales" && has("delegate_agent") && req.request.length > 0 && !/\bemail\b/i.test(req.request.split("\n")[0] ?? "")) {
+        script = [
+          {
+            text: "Support hears the objections first-hand; handing that part over.",
+            toolCalls: [
+              {
+                name: "delegate_agent",
+                input: { agentSlug: "support-default", objective: "Write short answers to the three objections prospects raise most", acceptanceCriteria: ["Three objections, one answer each"] }
+              }
+            ]
+          },
+          own,
+          ...(wantsEmail ? [email] : []),
+          done
+        ];
+      } else {
+        script = [...(wantsEmail ? [email] : []), own, done];
+      }
     }
-    return { text: `${deliverable.title} is ready at \`${deliverable.path}\`. ${DEMO_MARK}` };
+    return script[req.turn] ?? { text: `${deliverable.title} is ready. ${DEMO_MARK}` };
+  }
+
+  // A teammate's read-only question (ask_agent).
+  if (/^Question from /.test(req.request)) {
+    return { text: `${DEMO_MARK}\n\nUse the calm, precise tone of the brand direction: primary #1F4E79, accent #E8A33D, Inter for the interface.` };
   }
 
   // Read-only work: plan reports, briefings, consults.

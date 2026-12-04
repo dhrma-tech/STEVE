@@ -96,7 +96,7 @@ export async function finalizeRunRecords(params: {
   }
 
   // Brand kit extraction: only for Design department agents.
-  if (output && run.taskId && outcome === "completed") {
+  if (output && run.taskId && outcome === "completed" && run.kind !== "consult" && run.kind !== "review") {
     const task = await prisma.task
       .findUnique({
         where: { id: run.taskId },

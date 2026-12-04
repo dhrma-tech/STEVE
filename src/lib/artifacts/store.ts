@@ -123,6 +123,9 @@ export async function registerRunArtifacts(runId: string): Promise<void> {
   if (REPORTING_KINDS.has(run.kind) && (run.outputText.trim() || handoff?.summary)) {
     const task = run.taskId ? await prisma.task.findUnique({ where: { id: run.taskId }, select: { title: true } }) : null;
     const body = run.outputText.trim() || handoff?.summary || "";
+    // A run that wrote documents is reviewed through those documents; its report (which mostly says where they are)
+    // stays in the trace and the outputs list without asking for a second review of the same work.
+    const wroteDocuments = (await prisma.artifact.count({ where: { organizationId: run.organizationId, runId: run.id, kind: "document" } })) > 0;
     await registerArtifact({
       ...base,
       kind: "report",
@@ -130,7 +133,7 @@ export async function registerRunArtifacts(runId: string): Promise<void> {
       summary: handoff?.summary ?? body.slice(0, MAX_SUMMARY),
       contentText: body,
       // Delegated work is reviewed through the parent's report; plan steps the Reviewer already checked need no second look.
-      reviewStatus: run.kind === "delegation" ? "not_required" : "pending_review",
+      reviewStatus: run.kind === "delegation" || wroteDocuments ? "not_required" : "pending_review",
       dedupeKey: `report:${run.id}`
     });
   }
@@ -144,8 +147,17 @@ export async function registerRunArtifacts(runId: string): Promise<void> {
         select: { id: true }
       });
       fileId = file?.id ?? null;
-      // Files written in this run are already registered as documents; do not list them twice.
-      if (fileId && (await prisma.artifact.count({ where: { organizationId: run.organizationId, fileId, rootRunId: run.rootRunId } })) > 0) continue;
+      // Files written in this run are already registered as documents; do not list them twice, but give the
+      // document the human title the handoff used instead of its path.
+      const existingDocument = fileId
+        ? await prisma.artifact.findFirst({ where: { organizationId: run.organizationId, fileId, rootRunId: run.rootRunId }, select: { id: true, title: true, ref: true } })
+        : null;
+      if (existingDocument) {
+        if (item.title && item.title !== existingDocument.title && existingDocument.title.includes("/")) {
+          await prisma.artifact.update({ where: { id: existingDocument.id }, data: { title: clip(item.title, MAX_TITLE) ?? existingDocument.title, ref: existingDocument.ref ?? item.ref } });
+        }
+        continue;
+      }
     }
     await registerArtifact({
       ...base,
