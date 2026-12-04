@@ -15,7 +15,7 @@ function normalizeCode(code: string | undefined, status: number): ApiErrorCode {
   return "INTERNAL";
 }
 
-/** The request id the middleware assigned (x-request-id), when called inside a request. */
+/** The request id the proxy (src/proxy.ts) assigned (x-request-id), when called inside a request. */
 export async function currentRequestId(): Promise<string | null> {
   try {
     return (await headers()).get("x-request-id");

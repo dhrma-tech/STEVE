@@ -166,6 +166,7 @@ function CompanySwitcher({ companyId, compact = false }: { companyId: string; co
 }
 
 function UserMenu({ companyId }: { companyId: string }) {
+  const router = useRouter();
   const session = useSession();
   const signOut = useSignOut();
   const name = session.data?.user?.name ?? session.data?.user?.email ?? "You";
@@ -182,7 +183,7 @@ function UserMenu({ companyId }: { companyId: string }) {
       </MenuTrigger>
       <MenuContent align="start">
         <MenuItem onSelect={() => toast(`Theme: ${cycleTheme()}`)}>Switch theme</MenuItem>
-        <MenuItem onSelect={() => window.location.assign(`/c/${companyId}/settings`)}>Settings</MenuItem>
+        <MenuItem onSelect={() => router.push(`/c/${companyId}/settings`)}>Settings</MenuItem>
         <MenuSeparator />
         <MenuItem onSelect={() => void signOut()}>
           <LogOut size={14} aria-hidden /> Sign out
@@ -215,12 +216,17 @@ function MoreMenu({ companyId, current }: { companyId: string; current: string }
   );
 }
 
+/** A full page load (drops every cached query and open stream), used after signing out. */
+export function hardNavigate(path: string) {
+  window.location.replace(new URL(path, window.location.origin).href);
+}
+
 export function useSignOut() {
   const queryClient = useQueryClient();
   return useCallback(async () => {
     await api.auth.logout();
     queryClient.clear();
-    window.location.assign("/sign-in");
+    hardNavigate("/sign-in");
   }, [queryClient]);
 }
 

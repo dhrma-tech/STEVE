@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Company } from "@/contracts/domain";
 import { Page, PageHeader, Section, useCompanyId } from "@/features/page";
 import { useRole } from "@/features/role";
-import { useSignOut } from "@/features/shell/app-shell";
+import { hardNavigate, useSignOut } from "@/features/shell/app-shell";
 import { api, errorMessage } from "@/lib/client/api";
 import { cents } from "@/lib/client/format";
 import { keys, useCompany, usePolicy } from "@/lib/client/queries";
@@ -277,7 +277,7 @@ function Account() {
               setBusy(true);
               try {
                 await api.auth.logout(true);
-                window.location.assign("/sign-in");
+                hardNavigate("/sign-in");
               } catch (error) {
                 toast(errorMessage(error), { tone: "error" });
                 setBusy(false);

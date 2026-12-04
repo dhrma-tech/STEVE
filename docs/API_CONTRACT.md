@@ -13,7 +13,7 @@
 | Roles | owner, admin, member, billing, viewer. **R** = any member · **W** = writer (not viewer) · **A** = owner/admin. |
 | Success | `{ "data": T }` with 200 (201 for creates). |
 | Errors | `{ "error": { "code", "message", "details"?, "requestId"? } }`. Codes and statuses: `UNAUTHENTICATED` 401 · `FORBIDDEN` 403 · `NOT_FOUND` 404 · `VALIDATION_ERROR` 422 (`details = { fieldErrors, formErrors }`) · `CONFLICT` 409 · `RATE_LIMITED` 429 (+`Retry-After`) · `BUDGET_EXCEEDED` 429 · `AGENTS_PAUSED` 503 · `NOT_CONFIGURED` 501 · `INTERNAL` 500 (message hidden in production). |
-| Order of checks | session → membership/role → body/query validation → rate limit → work. A caller without a valid cookie gets 401 from middleware before any handler runs. |
+| Order of checks | session → membership/role → body/query validation → rate limit → work. A caller without a valid cookie gets 401 from the proxy (`src/proxy.ts`) before any handler runs. |
 | Request id | Every response has `x-request-id`; error bodies repeat it as `requestId`. Send your own `x-request-id` (8–128 chars `[A-Za-z0-9._-]`) to correlate. |
 | Pagination | Cursor: `?limit=1..100&cursor=<opaque>` → `{ items: T[], nextCursor: string \| null }`, newest first. |
 | Dates | ISO 8601 strings. Money in cents (`number`, may be fractional for model spend). |
