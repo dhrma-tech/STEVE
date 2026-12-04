@@ -49,3 +49,7 @@ dev.db-shm
 
 # Database dumps from pnpm db:backup
 backups/
+
+# Playwright
+test-results/
+playwright-report/

@@ -23,7 +23,8 @@
     "db:import-sqlite": "tsx prisma/import-sqlite.ts",
     "db:backup": "tsx scripts/backup-db.ts",
     "secrets:rotate": "tsx scripts/secrets-rotate.ts",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.100.1",
