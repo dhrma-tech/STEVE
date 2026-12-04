@@ -1,0 +1,229 @@
+@import "tailwindcss";
+
+/* STEVE design tokens. See docs/DESIGN_SYSTEM.md. Light and dark are tuned separately. */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --paper: #f5f2eb;
+  --surface: #fbfaf6;
+  --surface-2: #efebe2;
+  --line: #e2ddd2;
+  --line-strong: #cfc8ba;
+  --field: #8c8578;
+  --ink: #1b1a17;
+  --ink-2: #4d4943;
+  --ink-3: #6e685f;
+  --accent: #c2410c;
+  --accent-ink: #ffffff;
+  --accent-soft: #f7e3d6;
+  --accent-strong: #a3360a;
+  --chart-mark: #c2410c;
+
+  --state-needs: #8a5a00;
+  --state-needs-soft: #f6ebcf;
+  --state-wait: #5b6470;
+  --state-wait-soft: #e8eaec;
+  --state-done: #2f6b43;
+  --state-done-soft: #ddebdf;
+  --state-fail: #a02a1e;
+  --state-fail-soft: #f5deda;
+
+  --shadow-float: 0 1px 2px rgb(27 26 23 / 0.06), 0 8px 24px rgb(27 26 23 / 0.08);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #141311;
+  --surface: #1b1a17;
+  --surface-2: #23211d;
+  --line: #2e2b26;
+  --line-strong: #3d3933;
+  --field: #6e685e;
+  --ink: #ece7dd;
+  --ink-2: #b8b1a5;
+  --ink-3: #8e877b;
+  --accent: #f07a45;
+  --accent-ink: #1b1a17;
+  --accent-soft: #3a2318;
+  --accent-strong: #f07a45;
+  --chart-mark: #e0652e;
+
+  --state-needs: #e3b04b;
+  --state-needs-soft: #3a2e14;
+  --state-wait: #a7b0bb;
+  --state-wait-soft: #262a2f;
+  --state-done: #7cc394;
+  --state-done-soft: #1c2e22;
+  --state-fail: #f08a7e;
+  --state-fail-soft: #3a1c19;
+
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.45);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-field: var(--field);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-strong: var(--accent-strong);
+  --color-chart: var(--chart-mark);
+  --color-needs: var(--state-needs);
+  --color-needs-soft: var(--state-needs-soft);
+  --color-wait: var(--state-wait);
+  --color-wait-soft: var(--state-wait-soft);
+  --color-done: var(--state-done);
+  --color-done-soft: var(--state-done-soft);
+  --color-fail: var(--state-fail);
+  --color-fail-soft: var(--state-fail-soft);
+
+  --font-display: var(--font-newsreader), "Iowan Old Style", Georgia, serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-display-xl: 3.5rem;
+  --text-display-xl--line-height: 1.05;
+  --text-display-l: 2.25rem;
+  --text-display-l--line-height: 1.1;
+  --text-display-m: 1.75rem;
+  --text-display-m--line-height: 1.15;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.35;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.55;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.45;
+  --text-micro: 0.75rem;
+  --text-micro--line-height: 1.35;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --shadow-float: var(--shadow-float);
+  --ease-out: var(--ease-out);
+  --ease-in: var(--ease-in);
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    min-height: 100dvh;
+    font-size: var(--text-body);
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Live activity: a slow breath, not a blink. */
+@keyframes live-breath {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+.live-dot {
+  animation: live-breath 1.6s var(--ease-out) infinite;
+}
+
+@keyframes enter-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.enter {
+  animation: enter-up 200ms var(--ease-out) both;
+}
+
+@keyframes caret-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.stream-caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.5ch;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.15em;
+  background: var(--accent);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+@keyframes hold-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes skeleton-sheen {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 30%, var(--line) 50%, var(--surface-2) 70%);
+  background-size: 200% 100%;
+  animation: skeleton-sheen 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .live-dot { animation: none; }
+}
+
+/* Reading measure for documents and reports. */
+.prose-steve {
+  max-width: 680px;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.prose-steve h1 { font-family: var(--font-display); font-size: 1.75rem; line-height: 1.15; margin: 1.6em 0 0.5em; font-weight: 500; }
+.prose-steve h2 { font-family: var(--font-display); font-size: 1.35rem; line-height: 1.2; margin: 1.5em 0 0.4em; font-weight: 500; }
+.prose-steve h3 { font-size: 1rem; font-weight: 600; margin: 1.3em 0 0.3em; }
+.prose-steve p, .prose-steve ul, .prose-steve ol, .prose-steve table, .prose-steve blockquote, .prose-steve pre { margin: 0.75em 0; }
+.prose-steve ul { list-style: disc; padding-left: 1.25em; }
+.prose-steve ol { list-style: decimal; padding-left: 1.4em; }
+.prose-steve li { margin: 0.25em 0; }
+.prose-steve a { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 2px; }
+.prose-steve blockquote { border-left: 2px solid var(--line-strong); padding-left: 1em; color: var(--ink-2); }
+.prose-steve code { font-family: var(--font-mono); font-size: 0.85em; background: var(--surface-2); padding: 0.1em 0.35em; border-radius: 4px; }
+.prose-steve pre { background: var(--surface-2); padding: 0.9em 1em; border-radius: 8px; overflow-x: auto; }
+.prose-steve pre code { background: none; padding: 0; }
+.prose-steve table { width: 100%; border-collapse: collapse; font-size: 0.9rem; display: block; overflow-x: auto; }
+.prose-steve th, .prose-steve td { border-bottom: 1px solid var(--line); padding: 0.45em 0.6em; text-align: left; }
+.prose-steve th { font-weight: 600; color: var(--ink-2); }
+.prose-steve > :first-child { margin-top: 0; }
+.prose-steve em { color: var(--ink-2); }
