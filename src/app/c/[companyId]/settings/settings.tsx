@@ -20,7 +20,7 @@ import { RiskBadge } from "@/ui/state";
 import { Segmented } from "@/ui/tabs";
 import { toast } from "@/ui/toast";
 
-export function Settings({ missingSection }: { missingSection?: string }) {
+export function Settings() {
   const companyId = useCompanyId();
   const company = useCompany(companyId);
   const { isAdmin } = useRole(companyId);
@@ -29,16 +29,19 @@ export function Settings({ missingSection }: { missingSection?: string }) {
       <PageHeader
         title="Settings"
         actions={
-          <Link href={`/c/${companyId}/settings/usage`} className="text-small font-medium text-accent-strong hover:underline">
-            Usage and spend
-          </Link>
+          <nav aria-label="More settings" className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href={`/c/${companyId}/settings/integrations`} className="text-small font-medium text-accent-strong hover:underline">
+              Integrations
+            </Link>
+            <Link href={`/c/${companyId}/settings/memory`} className="text-small font-medium text-accent-strong hover:underline">
+              Memory
+            </Link>
+            <Link href={`/c/${companyId}/settings/usage`} className="text-small font-medium text-accent-strong hover:underline">
+              Usage and spend
+            </Link>
+          </nav>
         }
       />
-      {missingSection && missingSection !== "usage" ? (
-        <p className="mt-5 rounded-panel border border-line bg-surface px-4 py-3 text-small text-ink-2">
-          <span className="capitalize">{missingSection}</span> settings are not in this version of the app yet. Everything else is below.
-        </p>
-      ) : null}
       {company.error ? <ErrorNote message={errorMessage(company.error)} onRetry={() => void company.refetch()} /> : null}
       {company.data ? <CompanyForm company={company.data} editable={isAdmin} /> : <Skeleton className="mt-8 h-48 w-full" />}
       <Autonomy companyId={companyId} editable={isAdmin} />

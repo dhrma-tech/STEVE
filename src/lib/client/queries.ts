@@ -21,9 +21,13 @@ export const keys = {
   usage: (id: string, days: number) => ["usage", id, days] as const,
   threads: (id: string) => ["threads", id] as const,
   messages: (id: string, threadId: string) => ["messages", id, threadId] as const,
-  policy: (id: string) => ["policy", id] as const
+  policy: (id: string) => ["policy", id] as const,
+  integrations: (id: string) => ["integrations", id] as const,
+  memory: (id: string) => ["memory", id] as const
 };
 
+export const useIntegrations = (id: string) => useQuery({ queryKey: keys.integrations(id), queryFn: () => api.integrations.list(id) });
+export const useMemory = (id: string) => useQuery({ queryKey: keys.memory(id), queryFn: () => api.memory.list(id) });
 export const useSession = () => useQuery({ queryKey: keys.session, queryFn: () => api.auth.session(), staleTime: 60_000 });
 export const useCompany = (id: string) => useQuery({ queryKey: keys.company(id), queryFn: () => api.companies.get(id) });
 export const useOverview = (id: string) => useQuery({ queryKey: keys.overview(id), queryFn: () => api.companies.overview(id) });

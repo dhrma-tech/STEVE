@@ -46,7 +46,8 @@ export function Today() {
         { n: data.counts.approvals, label: "approval", href: `/c/${companyId}/inbox` },
         { n: data.counts.questions, label: "question", href: `/c/${companyId}/inbox` },
         { n: data.counts.plansToReview, label: "plan to review", many: "plans to review", href: `/c/${companyId}/plans` },
-        { n: data.counts.artifactsToReview, label: "output to review", many: "outputs to review", href: `/c/${companyId}/outputs` }
+        { n: data.counts.artifactsToReview, label: "output to review", many: "outputs to review", href: `/c/${companyId}/outputs` },
+        { n: data.counts.memoriesToReview, label: "learned fact to check", many: "learned facts to check", href: `/c/${companyId}/settings/memory` }
       ].filter((item) => item.n > 0)
     : [];
   const quiet = data && data.activeRuns.length === 0 && data.recentArtifacts.length <= 1 && data.plans.length === 0;

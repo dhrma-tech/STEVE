@@ -1,9 +1,6 @@
-import { Settings } from "../settings";
+import { notFound } from "next/navigation";
 
-export const metadata = { title: "Settings" };
-
-/** Older links point at /settings/integrations and /settings/memory, which the new UI does not have yet. */
-export default async function SettingsSectionPage({ params }: { params: Promise<{ section: string }> }) {
-  const { section } = await params;
-  return <Settings missingSection={section} />;
+/** Settings sections are real routes (integrations, memory, usage); anything else under /settings is a 404. */
+export default function UnknownSettingsSection() {
+  notFound();
 }
