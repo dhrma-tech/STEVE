@@ -36,9 +36,12 @@ Common optional settings: `AGENT_WORKER=inline|external|off`, `AGENT_WORKER_CONC
 `AGENT_QUEUE=db|pg-boss`, `PG_NOTIFY=on|off`, budgets (`AGENT_RUN_BUDGET_CENTS`, `AGENT_DAILY_BUDGET_CENTS`), limits
 (`AGENT_MAX_DEPTH`, `AGENT_MAX_STEPS`, `AGENT_MAX_TOOL_CALLS`), model tiers (`MODEL_PLANNER`, `MODEL_WORKER`,
 `MODEL_TRIAGE` and `_EFFORT` / `_FALLBACK`), `SECRETS_MASTER_KEYS`, `SENTRY_DSN`, `LOG_LEVEL`, `LOG_FORMAT`,
-`RATE_LIMIT_<BUCKET>`, integration OAuth client ids. Tools for GitHub, Vercel, Stripe, Supabase, Postiz, Resend,
-Plain, PostHog, Sentry, Apify and Brave read each company's credentials from the vault (Settings → Integrations); without
-them a tool answers "not configured" and the agent works around it.
+`RATE_LIMIT_<BUCKET>`, integration OAuth client ids, `INTEGRATIONS_SANDBOX=on|off`. Tools for GitHub, Vercel, Stripe,
+Supabase, Postiz, Resend, Plain, PostHog, Sentry and Apify read each company's credentials from the vault (Settings →
+Integrations). Without them an integration runs in **sandbox** (the default outside production): every action an
+agent takes through it is recorded and shown under Settings → Integrations, nothing is sent, and the result the agent
+gets says so. With `INTEGRATIONS_SANDBOX=off` (the production default) a tool without credentials answers "not
+configured". Approval gates apply the same way in every mode.
 
 ## Run
 

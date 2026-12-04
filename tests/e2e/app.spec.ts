@@ -232,6 +232,44 @@ test("the founder accepts a fact an agent learned, and teaches one", async ({ pa
   expect(errors).toEqual([]);
 });
 
+test("a goal becomes a plan the founder approves; the departments carry it out", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  const companyId = await signIn(page);
+  await page.getByRole("radio", { name: "Plan a goal" }).click();
+  await page.getByLabel("What should the team do?").fill("Get ready for a small private beta");
+  await page.getByRole("button", { name: "Plan this goal" }).click();
+  await page.waitForURL(new RegExp(`/c/${companyId}/plans/[^/]+$`));
+  const approve = page.getByRole("button", { name: /Approve and start/ });
+  await expect(approve).toBeVisible({ timeout: 90_000 });
+  await shot(page, "plan-proposed");
+  expect(await axe(page, "plan-proposed")).toEqual([]);
+  await approve.click();
+  await expect(page.getByText(/Approved\. The first steps are starting/)).toBeVisible();
+  // Sales' step asks to email a prospect: approve it from the Inbox so the plan can finish.
+  await page.goto(`/c/${companyId}/inbox`);
+  await expect(page.getByText(/Send an email to ops-lead@prospect\.example/).first()).toBeVisible({ timeout: 120_000 });
+  await page.getByText(/Send an email to ops-lead@prospect\.example/).first().click();
+  await hold(page, /Hold to approve/);
+  await expect(page.getByText(/^Approved: Send an email/).first()).toBeVisible({ timeout: 20_000 });
+  await page.goto(`/c/${companyId}/plans`);
+  await page.locator("main ul li a").first().click();
+  await expect(page.getByText(/^Done$/).first()).toBeVisible({ timeout: 120_000 });
+  await shot(page, "plan-done");
+  expect(errors).toEqual([]);
+});
+
+test("the cofounder answers a message, streamed", async ({ page }) => {
+  const errors = watchErrors(page);
+  const companyId = await signIn(page);
+  await page.goto(`/c/${companyId}/cofounder`);
+  await page.getByPlaceholder("Message your cofounder").fill("What should we do first this week?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(/Here is what I would do next/).first()).toBeVisible({ timeout: 60_000 });
+  await shot(page, "cofounder-reply");
+  expect(errors).toEqual([]);
+});
+
 test("command palette opens with Ctrl+K and navigates", async ({ page }) => {
   const companyId = await signIn(page);
   await page.keyboard.press("Control+k");

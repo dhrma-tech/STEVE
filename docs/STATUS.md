@@ -1,6 +1,6 @@
 # STEVE — Status
 
-> Audit: 2026-12-03 (Phase A, Step 1). **Updated at the Phase A exit, 2026-12-03** — see §E for what changed and §D
+> **Latest: full audit and fixes, 2026-12-04 — see `docs/AUDIT_REPORT.md` and §G below.** Audit: 2026-12-03 (Phase A, Step 1). **Updated at the Phase A exit, 2026-12-03** — see §E for what changed and §D
 > for what is still open. **Phase B (new UI) state, 2026-12-04: see §F.** Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
 > describe earlier work and are kept in `docs/archive/` for history only.
 
@@ -129,7 +129,7 @@ client ◀──SSE── GET .../sessions/:sessionId/stream  (replays RunEvent 
 | File handling | `lib/files/data.ts` | Partial | Text content kept as `previewText` (24k cap) in `metadataJson` | No blob storage (S3 env exists, unused); binaries are metadata only |
 | Chat (Cofounder) | `lib/chat/*`, `lib/ai/sandbox-chat.ts` | **Stub** | Plain replies call local Ollama, otherwise a fixed "offline" message | Route through the provider adapter; `/run` command works |
 | Settings | `lib/settings/data.ts` | Partial | Most sections persist | Env-file "pushed_to_vercel_sandbox" is fabricated; AI model options use legacy ids |
-| Integrations | `lib/integrations/*` | Partial | Vault-backed credentials, OAuth connect code | Activation seeds every provider as status `sandbox` (misleading) |
+| Integrations | `lib/integrations/*` | Complete (sandbox) / Unverified (live) | Mode derived from credentials: live / sandbox (actions recorded, nothing sent) / off; Settings → Integrations | Live calls need each provider's key (2026-12-04) |
 | Billing (STEVE subscription) | `lib/billing/data.ts` | **Stub** | Fake `cus_sandbox_*` / `sub_sandbox_*` ids on upgrade | Needs Stripe keys; must not fabricate |
 | Approvals inbox | `api/orgs/:id/approvals*` | Complete | Batch, edit & approve, one-tap | — |
 | Mission control / health metrics | `lib/mission/*`, `observability/run-metrics.ts` | Complete | Tests | Metrics computed on read |
@@ -315,3 +315,27 @@ Unit tests cover the trace model, plan layering and number formatting.
   second. Run Postgres as a service instead: `node_modules/.pnpm/@embedded-postgres+windows-x64@*/node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe start -D .pgdata -o "-p 54320" -w` (stop with `pg_ctl stop -D .pgdata`).
 - `pnpm start` (production) refuses to boot without `ANTHROPIC_API_KEY`; without a key, run `DEMO_MODEL=scripted pnpm dev`.
 
+
+
+---
+
+## G. Audit and fixes (2026-12-04)
+
+Full report with evidence: `docs/AUDIT_REPORT.md`. Summary of what changed:
+
+- **Security:** guest sign-in can no longer open someone else's account; `/api/auth/github` without OAuth signs nobody in;
+  GitHub sign-in never merges guest rows; security headers (CSP, frame-ancestors, nosniff, HSTS); `next` 16.4.6 and
+  `zod` 4.6.7 (critical/high advisories); SSRF guard on configured URLs; company creation rate limited.
+- **Multi-agent proof:** `pnpm demo` now consults, delegates and passes an approval gate, and fails unless it does; the
+  end-to-end API test and the Playwright suite approve a gated email through the Inbox.
+- **Integrations:** live / sandbox / off, derived from credentials; sandbox actions are recorded and visible; legacy
+  settings routes with fabricated state removed.
+- **UI:** Settings → Integrations and Settings → Memory; learned facts on Today; sandbox tag in the trace; duplicate
+  outputs removed; every screen checked in light and dark, 360/375 px, axe, reduced motion.
+- **Engine:** turn texts are separate paragraphs; edited approvals validated; grants only after the winning answer;
+  UTF-8 test and local databases.
+
+### Still unverified (needs keys)
+
+- A real model run (`ANTHROPIC_API_KEY`): every run so far used the scripted model at the HTTP boundary.
+- Live mode of the ten integrations (each provider's key); GitHub OAuth sign-in (an OAuth app).
