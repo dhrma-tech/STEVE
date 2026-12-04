@@ -25,3 +25,12 @@ Earlier decisions (DECISION-01…63, orchestration phases 0–10) are in `docs/a
 | 2026-12-03 | Engineering keeps no special prompt: every department uses one prompt template driven by its charter. | Consistent tool-first behaviour; the charter holds what differs. |
 | 2026-12-03 | An expired run lease is never re-extended by its old holder. | Fixes a takeover race found by a load-sensitive crash-recovery test. |
 | 2026-12-03 | Vitest runs at most 4 files in parallel with 30 s hook timeouts. | Each file clones a Postgres database; more starved the embedded cluster on a laptop. |
+| 2026-12-04 | Legacy UI deleted, tagged `ui-legacy-archive`; backend links built in one place (`src/lib/links`) on `/c/:companyId/…`. | Clean slate for Phase B; one place to change when routes move. |
+| 2026-12-04 | Visual direction "paper and instrument": Newsreader + Geist, warm paper neutrals, one rust accent reserved for action and live state. | Calm for reading finished work, precise for live agent activity; colour carries state only. |
+| 2026-12-04 | The Orbit (eight departments on a ring with live agent markers) is the one decorative element, and every mark is live data. | A memorable signature that never lies about what is happening. |
+| 2026-12-04 | Risky approvals (contacts people, spends, deletes, external changes, always-ask) need press-and-hold; nothing outward happens on a single click or key. | A deliberate pause before irreversible actions. |
+| 2026-12-04 | Pages under `/c` render after mount (`ClientOnly`) behind a skeleton. | All their data is fetched in the browser; late-hydrating Suspense boundaries otherwise saw a filled cache and mismatched the server HTML. |
+| 2026-12-04 | The command palette lists matches before "plan a goal / ask a department". | Enter on a word that names a place must never start paid work by accident. |
+| 2026-12-04 | Charts use `--chart-mark` (#C2410C light, #E0652E dark), validated for lightness band and 3:1 contrast on each surface. | The dark accent was too light for a mark on the dark surface. |
+| 2026-12-04 | `GET /api/approvals/one-tap` reuses `previewOneTap` and answers 422 for invalid or expired links. | One implementation; bad credentials are client errors like the POST. |
+

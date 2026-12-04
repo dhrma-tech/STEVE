@@ -1,7 +1,7 @@
 # STEVE — Status
 
 > Audit: 2026-12-03 (Phase A, Step 1). **Updated at the Phase A exit, 2026-12-03** — see §E for what changed and §D
-> for what is still open. Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
+> for what is still open. **Phase B (new UI) state, 2026-12-04: see §F.** Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
 > describe earlier work and are kept in `docs/archive/` for history only.
 
 Legend for status: **Complete** (runs end to end, tested) · **Partial** (works, with a named gap) · **Stub** (returns
@@ -18,15 +18,14 @@ Single Next.js 16 app (App Router, Turbopack), TypeScript 6, pnpm. Not a monorep
 | Path | What it is |
 |---|---|
 | `src/app/api/**` | 140 route handlers (REST + SSE). `orgs/[orgId]/**` is the tenant-scoped API; `v1/**` is the public API (API keys); `hooks/[token]` inbound webhooks; `internal/worker/tick` serverless worker. |
-| `src/app/(marketing)`, `(auth)`, `org/[orgId]`, `approve`, `status`, `questions`, `test` | Legacy UI pages (to be deleted in Phase B). |
-| `src/components/**` | Legacy UI components (~22k lines with pages). |
+| `src/app/page.tsx`, `sign-in`, `start`, `approve/[token]`, `c/[companyId]/**` | The Phase B UI (see §F). The legacy UI was deleted in B0 and is kept only as the git tag `ui-legacy-archive`. |
+| `src/ui/**`, `src/features/**`, `src/lib/client/**` | UI primitives, composites (Orbit, trace, composer, shell), and the browser data layer (React Query + activity stream). |
 | `src/lib/agents/**` | The agent engine: run service, step machine, queue, worker, tools, policy, plans (Chief of Staff), evals. |
 | `src/lib/ai/**` | Model tiers and routing (Anthropic first-class, OpenAI pinnable, Ollama local opt-in). |
 | `src/lib/<domain>/data.ts` | Domain services used by routes (tasks, chat, files, departments, roadmap, settings, integrations, billing, mission, canvas). |
 | `src/lib/security/**` | Vault (envelope AES-256-GCM), rate limits (Postgres windows), audit, retention, PII redaction. |
 | `src/lib/automations/**` | Schedules (cron), triggers (signed inbound hooks), outbound channels (Slack/webhook), public API keys. |
 | `src/lib/memory`, `src/lib/knowledge` | Org memory with scopes + revisions; Postgres full-text knowledge search. |
-| `src/data/**` | Static catalogs (departments, roadmap, tasks, agents, pricing, marketing copy). **Mixed:** backend code imports 5 of these files, so they must move before the UI is deleted. |
 | `src/worker/index.ts` | Standalone worker entry (`pnpm worker`). |
 | `src/instrumentation.ts` | Starts an inline worker inside the Next server (`AGENT_WORKER=inline`, default). |
 | `prisma/` | Schema (40 models), 7 migrations (Postgres baseline 2026-10-01 onward), seed, SQLite importer. |
@@ -263,5 +262,52 @@ Supabase, Postiz, Resend, Plain, PostHog, Sentry, Apify, Brave keys per integrat
   clients exercised only against stand-ins; each needs credentials to verify live.
 - GitHub OAuth sign-in has never been exercised (no client id/secret).
 - Binary uploads store metadata only (no blob storage); text files up to 1 MB live in Postgres.
-- Legacy UI routes listed in `docs/API_CONTRACT.md` §6 still exist and work against the old shapes until B0.
-- The legacy UI may show errors where it read shapes that changed (runs/:id, departments, agents, approvals, session).
+- ~~Legacy UI routes~~ — removed in B0 (see §F).
+
+---
+
+## F. Phase B — new UI (2026-12-04)
+
+Docs: `docs/UX_STRATEGY.md` (users, jobs, IA, screen inventory, flows) and `docs/DESIGN_SYSTEM.md` ("paper and
+instrument": Newsreader / Geist / Geist Mono, warm paper palette with one rust accent, the Orbit).
+
+### Built and checked
+
+| Screen | Route | State |
+|---|---|---|
+| Landing | `/` | **Complete** |
+| Sign in (guest; GitHub when configured) | `/sign-in` | **Complete** (GitHub button untested: no OAuth app) |
+| Start (create + one-call setup) | `/start` | **Complete** |
+| One-tap approval confirm | `/approve/:token` | **Partial** — page and `GET /api/approvals/one-tap` built; not covered by E2E (needs an emailed token) |
+| Today | `/c/:id` | **Complete** |
+| Inbox (keyboard, hold-to-confirm, edit & approve, questions, batch) | `/c/:id/inbox` | **Partial** — renders and passes axe; deciding a real pending approval is not in E2E yet (the seed has none pending) |
+| Work list, run trace (live SSE, filters, virtualised past 150 rows, stop, retry, notes) | `/c/:id/work[/:runId]` | **Complete** (E2E hands off work and watches the trace finish) |
+| Plans, plan (review/approve, step graph, retry/reassign, report) | `/c/:id/plans[/:planId]` | **Partial** — renders; approve/retry/reassign not in E2E |
+| Outputs, reader (accept / request changes) | `/c/:id/outputs[/:artifactId]` | **Partial** — renders; review actions not in E2E |
+| Team (Orbit), department (charter, tools, inline settings) | `/c/:id/team[/:slug]` | **Complete** for display; settings saving not in E2E |
+| Cofounder (threads, streamed replies) | `/c/:id/cofounder[/:threadId]` | **Partial** — renders; sending a message not in E2E |
+| Settings (company, pause, budgets, what asks first, theme, sign out) | `/c/:id/settings` | **Partial** — renders; saves not in E2E |
+| Usage (spend per day, by department/agent/model) | `/c/:id/settings/usage` | **Complete** |
+
+Checks: `pnpm test:e2e` (Playwright, 5 tests) runs against a live app: every workspace screen in light and dark with
+no console errors, no hydration warnings and no serious/critical axe (WCAG 2.1 AA) violations; 375 px width with no
+horizontal scroll; Ctrl+K palette and G-key jumps; a real hand-off streamed to completion (scripted model).
+Unit tests cover the trace model, plan layering and number formatting.
+
+### Not built or not proven
+
+- **Integrations and memory settings have no screen.** Their APIs are not in `src/contracts` yet; `/c/:id/settings/integrations`
+  and `/settings/memory` (still linked from the OAuth callback and search) say so plainly instead of 404ing.
+- No custom brand mark: the browser icon is the default. Department glyphs are drawn in `src/features/department-glyph.tsx`.
+- Live presence (other people's cursors) is not built; the Orbit's markers show agents, not people.
+- Mutations on approvals, plans, outputs, settings and conversations are wired to the typed client and typecheck, but
+  only the run hand-off is exercised end to end.
+
+### Local running notes (Windows)
+
+- Turbopack's PostCSS child process can die with `0xc0000142` when `pnpm dev` is started from a non-console background
+  shell; started from a normal terminal (or a detached `cmd`), it works.
+- `next dev --webpack` does not work: webpack also bundles `instrumentation.ts` for the edge runtime, which pulls in `pg`.
+  The project is Turbopack-only.
+- E2E: `pnpm db:local`, `pnpm db:seed`, `DEMO_MODEL=scripted pnpm dev`, then `E2E_BASE_URL=http://localhost:3000 pnpm test:e2e`.
+
