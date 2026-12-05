@@ -116,10 +116,12 @@ export const defaultBrain: Brain = (req) => {
     if (req.turn > 0) return { text: "The plan is proposed for your review." };
     const slugs = [...req.system.matchAll(/\b(engineering|marketing|sales|design|support|operations|finance|legal)-default\b/g)].map((m) => m[0]);
     const available = new Set(slugs);
+    // The goal itself, without the planning instructions that follow it in the request.
+    const goal = (/goal:\s*([^\n]+?)(?:\s+Make a plan\b|\n|$)/i.exec(req.request)?.[1] ?? req.request.split("\n")[0] ?? req.request).slice(0, 300);
     const step = (dept: string, dependsOn: string[], review = false) => ({
       key: dept,
       title: DELIVERABLES[dept]!.title,
-      description: `${DELIVERABLES[dept]!.title} for: ${req.request.slice(0, 300)}`,
+      description: `${DELIVERABLES[dept]!.title} for the goal: ${goal}`,
       agentSlug: `${dept}-default`,
       dependsOn: dependsOn.filter((d) => available.has(`${d}-default`)),
       acceptanceCriteria: [`A written ${DELIVERABLES[dept]!.title.toLowerCase()} saved in the workspace`],

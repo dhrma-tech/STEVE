@@ -249,6 +249,7 @@ test("a goal becomes a plan the founder approves; the departments carry it out",
   await page.getByLabel("What should the team do?").fill("Get ready for a small private beta");
   await page.getByRole("button", { name: "Plan this goal" }).click();
   await page.waitForURL(new RegExp(`/c/${companyId}/plans/[^/]+$`));
+  const planUrl = page.url();
   const approve = page.getByRole("button", { name: /Approve and start/ });
   await expect(approve).toBeVisible({ timeout: 90_000 });
   await shot(page, "plan-proposed");
@@ -261,9 +262,10 @@ test("a goal becomes a plan the founder approves; the departments carry it out",
   await page.getByText(/Send an email to ops-lead@prospect\.example/).first().click();
   await hold(page, /Hold to approve/);
   await expect(page.getByText(/^Approved: Send an email/).first()).toBeVisible({ timeout: 20_000 });
-  await page.goto(`/c/${companyId}/plans`);
-  await page.locator("main ul li a").first().click();
-  await expect(page.getByText(/^Done$/).first()).toBeVisible({ timeout: 120_000 });
+  // This plan (not an older one) finishes: every step done and the report written.
+  await page.goto(planUrl);
+  await expect(page.locator("header").getByText(/^Done$/)).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText(/^Done$/)).toHaveCount(9, { timeout: 30_000 }); // the plan + its eight steps
   await shot(page, "plan-done");
   expect(errors).toEqual([]);
 });
