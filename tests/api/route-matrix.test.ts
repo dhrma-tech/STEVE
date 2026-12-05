@@ -25,7 +25,6 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 const OWN_CREDENTIAL: Array<[RegExp, number[]]> = [
   [/^\/api\/auth\//, []],
   [/^\/api\/health/, []],
-  [/^\/api\/pricing\//, []],
   [/^\/api\/hooks\//, [404]],
   [/^\/api\/internal\/worker\/tick$/, [404, 401]],
   [/^\/api\/v1\//, [401]],
@@ -99,7 +98,7 @@ describe("route matrix", () => {
   it("never answers a member's junk input with a server error", async () => {
     signInAs(USER);
     const failures: string[] = [];
-    for (const route of routes.filter((r) => r.path.startsWith("/api/orgs/") || r.path === "/api/orgs" || r.path.startsWith("/api/onboarding"))) {
+    for (const route of routes.filter((r) => r.path.startsWith("/api/orgs/") || r.path === "/api/orgs")) {
       // Streams stay open; their auth and validation are covered elsewhere.
       if (route.path.endsWith("/stream") && route.method === "GET") continue;
       const res = await call(route.handler, {

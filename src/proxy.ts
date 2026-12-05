@@ -13,7 +13,7 @@ import { getAuthSecret } from "@/lib/auth/secret";
 
 const SESSION_COOKIE = "steve_session";
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-const PROTECTED_API_PREFIXES = ["/api/orgs", "/api/onboarding", "/api/ai", "/api/questions"];
+const PROTECTED_API_PREFIXES = ["/api/orgs"];
 
 const PROTECTED_PAGE_PREFIXES = ["/c", "/start"];
 
