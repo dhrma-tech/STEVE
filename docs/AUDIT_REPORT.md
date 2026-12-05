@@ -19,7 +19,7 @@ ever run (no `ANTHROPIC_API_KEY` in any session) — every run used the scripted
 never exercised delegation or an approval gate; (3) "integrations in sandbox or live mode" was not true — without keys every
 integration tool just returned "not configured"; and (4) two critical auth holes let anyone take over an account.
 
-**After Phase 2: _Yes, with one honest caveat_** — see §9. The caveat (live model and live third-party APIs) needs keys.
+**After Phase 2: _Yes, with one honest caveat._** On a fresh clone and database the demo plans a goal across all eight departments, consults, delegates, parks an email on an approval gate until the founder approves it, and persists every step, artifact and cost (§9.2). The caveat: no real model or live third-party API has run, because no keys were available.
 
 **Top 10 problems found**
 
@@ -39,12 +39,12 @@ integration tool just returned "not configured"; and (4) two critical auth holes
 | Area | Before | After | Note |
 |---|---|---|---|
 | Backend | 7 | 9 | Durable, tested; fabricated integration records removed |
-| Agents (engine + departments) | 7 | 8.5 | Real loop, delegation and gates proven in the demo; live model unverified (needs key) |
-| Security | 3 | 8.5 | Two criticals and the highs closed; see §5 |
+| Agents (engine + departments) | 7 | 8 | Real loop, consult, delegation and an approval gate proven in the demo and E2E; capped at 8 until a real model runs (needs key) |
+| Security | 3 | 8.5 | Two criticals and four highs closed and re-probed (§9.1); CSP keeps unsafe-inline scripts |
 | API | 8 | 9 | Every route auth-first; matrix + IDOR probes pass |
-| UI/UX | 6.5 | 8.5 | Integrations + Memory screens, approvals E2E, dedupe outputs |
-| Tests | 7 | 9 | 416 → see §9; approval and delegation in E2E |
-| Ops | 6 | 8.5 | Headers, proxy convention, env docs, scripts read `.env.local` |
+| UI/UX | 6.5 | 8.5 | Integrations and Memory screens, clearer sandbox/approval state, no duplicate outputs, 12/12 browser tests, axe clean |
+| Tests | 7 | 9 | 416 → 437 tests; Playwright 5 → 12 incl. approval gate, plan approval, memory, cofounder, reduced motion |
+| Ops | 6 | 8.5 | Fresh clone installs and passes; UTF-8 databases; headers; env documented and validated |
 
 ---
 
@@ -185,6 +185,12 @@ API; **not** on company creation (F-14).
 | F-15 | Low | Edit-and-approve arguments are not schema-validated | A malformed edit reaches the tool's `execute` (fails inside the tool rather than going back to the person) | `advance.ts:537-541`, `approval-inbox.ts:105-116` |
 | F-16 | Low | "For this run"/"always" grant is written before the approval's compare-and-set | Two people answer at once: the deny wins the CAS but the losing approve already added a grant | `policy/approvals.ts:121-140` |
 | F-25 | Low | Dev-tool advisories (eslint `cross-spawn`, vitest `vite`, prisma CLI `hono`) | Not shipped to production; affects developer machines/CI only | `pnpm audit` |
+| F-26 | Ops | P1 | Fresh clone does not typecheck: Prisma 7 no longer generates the client on install | `pnpm typecheck` → 441 errors after a reinstall | `postinstall: prisma generate` | S | Found in Phase 2 → **Fixed** (`ae68af7`) |
+| F-27 | Data | P1 | Test and `db:local` Postgres clusters on Windows default to WIN1252: any "→", emoji or CJK in agent output fails the step | `DriverAdapterError … has no equivalent in encoding "WIN1252"` in the e2e test | `initdb --encoding=UTF8 --locale=C`; template DB UTF-8; db:local warns on non-UTF-8 | S | Found in Phase 2 → **Fixed** (`c53d901`) |
+| F-28 | Agents | P1 | Run output glued turns together ("…approves it.Working on…") | screenshot `after/approval-run-done.png` (first run) | `joinTurnText` | S | Found in Phase 2 → **Fixed** (`bb71e7b`; unit test) |
+| F-29 | Ops | P1 | `pnpm install --frozen-lockfile` failed on a clean clone after the vite override | clone log: "vite (lockfile ^8.4.1, manifest ^8.3.3)" | Remove the override (vite is a direct dev dep) | S | Found in Phase 2 → **Fixed** (`38f6c64`) |
+| F-30 | Data | P2 | Legacy `companyQuestions`/`integrationProviders` catalog (unused) | grep: no references | Removed | S | Found in Phase 2 → **Fixed** (`53985dd`) |
+| F-31 | UX | P2 | OAuth *integration* callback errors land on `/?oauth_error=…`, which the landing page does not show | `src/app/api/oauth/[provider]/callback/route.ts:28-46` | Send errors to Settings → Integrations (needs the org id from the encrypted state) | S | **Deferred**: needs a provider OAuth app to exercise; the unauthenticated case now goes to `/sign-in` |
 
 **Checked and fine:** tenant isolation (probe §4); SQL injection (Prisma parameterises; the two raw queries in
 `run-store.ts`/`queue.ts` use bound parameters); XSS (React escaping, `react-markdown` without raw HTML); CSRF (cookies
@@ -228,31 +234,31 @@ Status column: **Before → After** (Phase 2 result).
 
 | ID | Area | Sev | Finding | Evidence | Fix plan | Effort | Status |
 |---|---|---|---|---|---|---|---|
-| F-01 | Security | P0 | Guest sign-in takes over any account by email | §5 | Never match a non-guest user; resume a guest only with the guest's own device token (or in development) | S | Open |
-| F-02 | Security | P0 | `/api/auth/github` without OAuth = shared account + legacy redirect | §5 | Redirect to `/sign-in?error=github_not_configured`; no session | S | Open |
-| F-03 | Agents | P0 | Demo has no delegation and no approval gate | `demo-transport.ts` | Demo brain: marketing consults design (`ask_agent`), sales delegates to support, sales sends an email (approval gate); demo approves it; test asserts it | M | Open |
-| F-04 | Security | P0 | No security headers; one-tap approval frameable | §5 | Headers in `next.config.ts` (CSP, frame-ancestors none, nosniff, referrer no-referrer on approve, HSTS in prod) | S | Open |
-| F-05 | Security | P0 | Runtime deps with high advisories | `pnpm audit` | Upgrade `next` ≥16.2.11, `zod` ≥4.6.6 (+ `eslint-config-next`), re-run all gates | S | Open |
-| F-06 | Security/Auth | P1 | GitHub flow redirects to deleted pages; guest→GitHub merge by email | `session.ts:222`, `github-provider.ts:16` | Destinations `/sign-in`, `/start`, `/c/:id`; never merge a guest row by email (free its email instead) | S | Open |
-| F-07 | Integrations | P1 | No sandbox mode for integration tools | `tools/email.ts:15` | One `integrationMode()`; without keys outside production, write tools record a labelled sandbox action (`IntegrationEvent`) and reads say "sandbox: nothing connected" | M | Open |
-| F-08 | Integrations | P1 | Reading integrations fabricates "sandbox" rows with fake URLs | `integrations/data.ts:30-48,346-379` | Rows start `not_connected` with empty config; status derived from real credentials | S | Open |
-| F-09 | UI | P1 | No Integrations screen | `settings/[section]/page.tsx` | Contract types + Settings → Integrations (mode, connect key, check, disconnect, recent sandbox actions) | M | Open |
-| F-10 | UI/Agents | P1 | No Memory screen; proposed memories never reviewable | `memory/learning.ts:31` | Contract + Settings → Memory (accept/reject proposals, edit, delete) | M | Open |
-| F-11 | UX/Data | P1 | Duplicate outputs per step | screenshot `today-light.png` | A run's report needs no separate review when the run produced documents; Today counts deliverables | S | Open |
-| F-12 | Tests | P1 | No E2E for approving a gated action; main E2E times out | Playwright output | Drop `networkidle`; add E2E: hand off → approval in Inbox → hold to approve → run finishes; memory and integrations screens | M | Open |
-| F-13 | Security | P1 | Blind SSRF via admin-set URLs | §5 | `assertPublicUrl()` (scheme + DNS → reject private/loopback/link-local) for channels and integration URLs | S | Open |
-| F-14 | Security | P1 | Company creation not rate limited | §5 | `company_create` bucket per user | S | Open |
-| F-15 | Agents | P2 | Edited approval args not schema-validated | §5 | Validate edits against the tool schema in `decideApproval` | S | Open |
-| F-16 | Agents | P2 | Grant written before the approval CAS | §5 | Write grants after the CAS succeeds | S | Open |
-| F-17 | Agents | P2 | No real model run | no key | Needs `ANTHROPIC_API_KEY`: `pnpm demo`, `pnpm eval:live` | S | Open |
-| F-18 | Integrations | P2 | Live mode of 10 integrations unverified | no keys | Needs each provider's key | M | Open |
-| F-19 | Ops | P2 | Scripts ignore `.env.local` | `scripts/load-env.ts` | Load `.env.local` then `.env` | S | Open |
-| F-20 | Ops | P2 | Deprecated `middleware.ts` convention | build log | Rename to `src/proxy.ts` (`export function proxy`) | S | Open |
-| F-21 | Ops | P2 | Seed says "model" for the scripted model | seed output | `planSource: "demo"` when scripted | S | Open |
-| F-22 | Agents | P2 | Demo design run fails brand-kit extraction | demo log | Demo design deliverable includes a brand-kit JSON block | S | Open |
-| F-23 | Hygiene | P2 | Legacy `*-sandbox` model ids as defaults; dead `ORCHESTRATOR_V2` flag | §2 | Default `null` (use tiers); delete the flag | S | Open |
-| F-24 | Ops | P2 | `.env.example` gaps | §2 | Add `BRIEFING_HOUR`, `SENTRY_ENVIRONMENT`; drop unused `STRIPE_WEBHOOK_SECRET` | S | Open |
-| F-25 | Security | P2 | Dev-tool advisories | `pnpm audit` | `pnpm.overrides` for patched transitive versions where compatible | S | Open |
+| F-01 | Security | P0 | Guest sign-in takes over any account by email | §5 | Never match a non-guest user; resume a guest only with the guest's own device token (or in development) | S | Open → **Fixed** (`3726191`; `tests/api/auth-security.test.ts`; probe: 409) |
+| F-02 | Security | P0 | `/api/auth/github` without OAuth = shared account + legacy redirect | §5 | Redirect to `/sign-in?error=github_not_configured`; no session | S | Open → **Fixed** (`3726191`; probe: 307 → `/sign-in?error=github_not_configured`, no cookie) |
+| F-03 | Agents | P0 | Demo has no delegation and no approval gate | `demo-transport.ts` | Demo brain: marketing consults design (`ask_agent`), sales delegates to support, sales sends an email (approval gate); demo approves it; test asserts it | M | Open → **Fixed** (`c53d901`; `pnpm demo`: delegations 1 · consults 1 · approvals 1) |
+| F-04 | Security | P0 | No security headers; one-tap approval frameable | §5 | Headers in `next.config.ts` (CSP, frame-ancestors none, nosniff, referrer no-referrer on approve, HSTS in prod) | S | Open → **Fixed** (`ae68af7`; `tests/api/security-headers.test.ts`; curl shows CSP/XFO/nosniff) |
+| F-05 | Security | P0 | Runtime deps with high advisories | `pnpm audit` | Upgrade `next` ≥16.2.11, `zod` ≥4.6.6 (+ `eslint-config-next`), re-run all gates | S | Open → **Fixed** (`ae68af7`; next 16.4.6, zod 4.6.7; `pnpm audit`: 0 critical, 1 high dev-only) |
+| F-06 | Security/Auth | P1 | GitHub flow redirects to deleted pages; guest→GitHub merge by email | `session.ts:222`, `github-provider.ts:16` | Destinations `/sign-in`, `/start`, `/c/:id`; never merge a guest row by email (free its email instead) | S | Open → **Fixed** (`3726191`; GitHub never merges guests; lands on `/sign-in`, `/start`, `/c/:id`) |
+| F-07 | Integrations | P1 | No sandbox mode for integration tools | `tools/email.ts:15` | One `integrationMode()`; without keys outside production, write tools record a labelled sandbox action (`IntegrationEvent`) and reads say "sandbox: nothing connected" | M | Open → **Fixed** (`0cbf1bc`; `tests/api/integrations.test.ts`) |
+| F-08 | Integrations | P1 | Reading integrations fabricates "sandbox" rows with fake URLs | `integrations/data.ts:30-48,346-379` | Rows start `not_connected` with empty config; status derived from real credentials | S | Open → **Fixed** (`0cbf1bc`, `53985dd`; migration `20261204000000_integration_truth`) |
+| F-09 | UI | P1 | No Integrations screen | `settings/[section]/page.tsx` | Contract types + Settings → Integrations (mode, connect key, check, disconnect, recent sandbox actions) | M | Open → **Fixed** (`b691cad`; E2E opens Email and sees "Sandbox: not sent") |
+| F-10 | UI/Agents | P1 | No Memory screen; proposed memories never reviewable | `memory/learning.ts:31` | Contract + Settings → Memory (accept/reject proposals, edit, delete) | M | Open → **Fixed** (`b691cad`; E2E accepts and teaches a fact) |
+| F-11 | UX/Data | P1 | Duplicate outputs per step | screenshot `today-light.png` | A run's report needs no separate review when the run produced documents; Today counts deliverables | S | Open → **Fixed** (`c53d901`; Today: 10 to review = 8 deliverables + plan report + business plan, was 18) |
+| F-12 | Tests | P1 | No E2E for approving a gated action; main E2E times out | Playwright output | Drop `networkidle`; add E2E: hand off → approval in Inbox → hold to approve → run finishes; memory and integrations screens | M | Open → **Fixed** (`bb71e7b`, `81c98a7`; Playwright: approval gate, plan approval, memory, cofounder) |
+| F-13 | Security | P1 | Blind SSRF via admin-set URLs | §5 | `assertPublicUrl()` (scheme + DNS → reject private/loopback/link-local) for channels and integration URLs | S | Open → **Fixed** (`0cbf1bc`; `assertPublicUrl` tests: private, link-local, IPv6 ULA, mapped v4 refused) |
+| F-14 | Security | P1 | Company creation not rate limited | §5 | `company_create` bucket per user | S | Open → **Fixed** (`0cbf1bc`; 429 after the limit, test) |
+| F-15 | Agents | P2 | Edited approval args not schema-validated | §5 | Validate edits against the tool schema in `decideApproval` | S | Open → **Fixed** (`78136e2`; approvals.test "edit and approve") |
+| F-16 | Agents | P2 | Grant written before the approval CAS | §5 | Write grants after the CAS succeeds | S | Open → **Fixed** (`78136e2`; approvals.test "racing answers") |
+| F-17 | Agents | P2 | No real model run | no key | Needs `ANTHROPIC_API_KEY`: `pnpm demo`, `pnpm eval:live` | S | Open → **Deferred — blocker:** needs `ANTHROPIC_API_KEY` |
+| F-18 | Integrations | P2 | Live mode of 10 integrations unverified | no keys | Needs each provider's key | M | Open → **Deferred — blocker:** needs provider keys; sandbox verified |
+| F-19 | Ops | P2 | Scripts ignore `.env.local` | `scripts/load-env.ts` | Load `.env.local` then `.env` | S | Open → **Fixed** (`78136e2`) |
+| F-20 | Ops | P2 | Deprecated `middleware.ts` convention | build log | Rename to `src/proxy.ts` (`export function proxy`) | S | Open → **Fixed** (`ae68af7`; build has no deprecation warning) |
+| F-21 | Ops | P2 | Seed says "model" for the scripted model | seed output | `planSource: "demo"` when scripted | S | Open → **Fixed** (`c53d901`; seed prints "scripted demo model") |
+| F-22 | Agents | P2 | Demo design run fails brand-kit extraction | demo log | Demo design deliverable includes a brand-kit JSON block | S | Open → **Fixed** (`c53d901`; demo logs "brand kit saved", no warning) |
+| F-23 | Hygiene | P2 | Legacy `*-sandbox` model ids as defaults; dead `ORCHESTRATOR_V2` flag | §2 | Default `null` (use tiers); delete the flag | S | Open → **Fixed** (`0cbf1bc`, `78136e2`; legacy model ids and dead flag removed) |
+| F-24 | Ops | P2 | `.env.example` gaps | §2 | Add `BRIEFING_HOUR`, `SENTRY_ENVIRONMENT`; drop unused `STRIPE_WEBHOOK_SECRET` | S | Open → **Fixed** (`78136e2`; new vars validated in `env.ts`) |
+| F-25 | Security | P2 | Dev-tool advisories | `pnpm audit` | `pnpm.overrides` for patched transitive versions where compatible | S | Open → **Partly fixed** (`ae68af7`: 6 critical/44 high → 0/1). Deferred: `deepmerge-ts` <8 inside the Prisma CLI needs a major bump of a Prisma dependency; dev-time only |
 
 ---
 
@@ -266,4 +272,67 @@ Status column: **Before → After** (Phase 2 result).
 
 ## 9. Phase 2 — fixes and re-test
 
-_Filled in as fixes land; see the Status column above for the per-finding result._
+Thirteen commits on `phase-b-ui` after `5efa4d1` (`git log 5efa4d1..HEAD`). Every fix has a test that fails on the old code
+(the auth tests were run against the stashed old code: 6/6 failed) and passes now.
+
+### 9.1 Re-test results (after)
+
+| Check | Before | After |
+|---|---|---|
+| Security probe (same script, live server) | takeover `200`; GitHub route shares one account; no headers | takeover **409**; GitHub route **307 → `/sign-in?error=github_not_configured`, no session**; CSP, `X-Frame-Options: DENY`, nosniff, referrer policy (HSTS is production-only); cross-tenant 404/403 unchanged |
+| `pnpm demo` on a brand-new database | 8/8 steps, no delegation, no approval | 8/8 steps, **delegations 1 · consults 1 · approvals answered 1 · sandbox actions 1**, exit 0 only if all happen |
+| `pnpm test` | 39 files / 416 tests | **43 files / 437 tests**, fresh clone |
+| `pnpm test:e2e` (Playwright + axe) | 4/5, main screen test timed out | **12/12** |
+| `pnpm audit` | 6 critical · 44 high | **0 critical · 1 high** (`deepmerge-ts` in the Prisma CLI, dev-only, deferred) |
+| Outputs to review on Today after the demo | 18 (each step twice) | 10 (8 deliverables + plan report + business plan) |
+
+### 9.2 Multi-agent verdict (after)
+
+**Yes — STEVE is a working multi-agent OS, proven end to end against the scripted model at the HTTP boundary.** On a
+fresh database `pnpm demo` and `tests/e2e/startup-flow.test.ts` show: the Chief of Staff plans a goal into an
+eight-department DAG; each department's agent runs its own tool loop and writes a versioned deliverable; Marketing
+consults Design (`ask_agent` → a read-only child run); Sales delegates to Support (`delegate_agent` → a child run with
+its own budget share, `parentRunId`, depth 1) and asks to email a prospect; that run parks in `waiting_approval` until
+the founder approves in the Inbox (browser: hold to approve), then the email runs as a recorded sandbox send; the
+Reviewer passes two steps; Sales' finding becomes a proposed memory the founder accepts in Settings → Memory; every
+step, tool call, token count and cost is in `RunEvent`/`UsageRecord` and replays over SSE.
+
+**The honest caveat:** no real model has run (no `ANTHROPIC_API_KEY`), and no integration has run live (no provider
+keys). The code path is the same with a key — the SDK, stream parser, engine and persistence are exercised unchanged —
+but prompt quality, real tool use and real costs are unverified until a key is set (`pnpm demo`, `pnpm eval:live`).
+
+### 9.3 Exit gate
+
+| Gate | Result | Evidence |
+|---|---|---|
+| Typecheck, lint, tests and build pass from a fresh clone and a fresh database | ✅ | `git clone` → `pnpm install --frozen-lockfile` → typecheck rc=0 → lint rc=0 (0 warnings) → `pnpm test` **43 files, 437 tests passed** → `pnpm build` ✓ → new UTF-8 database → migrate → seed → demo rc=0 |
+| Seed demo runs all 8 departments with delegation, an approval gate and persisted artifacts | ✅ | `Plan completed: 8/8 steps done … Artifacts from this plan: 17 … Delegations: 1 · consults: 1 · approvals answered: 1 · sandbox actions recorded: 1` |
+| No P0 or P1 finding open; every deferral has a reason | ✅ | §7: all P0/P1 Fixed; deferred: F-17/F-18 (keys), F-25 remainder (major bump in Prisma CLI, dev-only), F-31 (needs an OAuth app) |
+| No Critical or High security issue open | ✅ | F-01, F-02 (Critical), F-04, F-05, F-06 (High) fixed and re-probed; the remaining `pnpm audit` high is a dev-time Prisma CLI dependency, not shipped |
+| Every page works in the browser, no console errors, desktop and mobile, light and dark, screenshots | ✅ | Playwright **12/12**: 13 workspace screens + run, output and plan pages in light and dark; 11 screens at 360 and 375 px with no horizontal scroll; `docs/audit-screens/after/` (51 screenshots) |
+| Zero legacy UI files (grep proof) | ✅ | `ls src/components src/styles src/data src/app/(marketing) src/app/org` → no such file; tracked legacy files: 0; imports of `@/components|styles|data`: 0; legacy deps: 0; redirects to `/login`, `/questions`: 0 |
+| axe: no serious accessibility issues | ✅ | every screen in both themes, the Inbox with a pending approval, the proposed plan; two issues found and fixed in the final pass (run stats `definition-list`, Memory `link-in-text-block`) |
+| Before and after for every finding; readiness re-graded | ✅ | §7 Status column, §0 table |
+| README covers setup, env, run, test and deploy | ✅ | `README.md` |
+
+### 9.4 What I changed in the UI
+
+- **New:** Settings → Integrations (mode per service, connect with keys that are never shown again, check, disconnect,
+  what agents did including sandbox records) and Settings → Memory (accept or reject learned facts, edit, forget, teach).
+- **Clearer agent activity:** sandbox calls tagged "Sandbox · not sent" in the trace; learned facts on Today; outputs
+  no longer doubled; run output keeps turns apart; OAuth errors shown on sign-in.
+- **Fixed:** two axe violations, unknown settings sections 404 instead of a placeholder, sign-out uses a full reload
+  helper, `next` param hardened. Design system untouched: new screens use the existing tokens, `Page`/`Section`,
+  `StatePill`, `Field`, `Segmented`, `Dialog` and `HoldButton` primitives.
+
+### 9.5 Blockers (need the founder)
+
+1. `ANTHROPIC_API_KEY` — to verify real model behaviour, tool use and cost (`pnpm demo`, `pnpm eval:live`).
+2. Provider keys (or OAuth apps) for GitHub, Vercel, Stripe (test key), Supabase, Postiz, Resend, Plain, PostHog, Sentry,
+   Apify — to move integrations from sandbox to live and run "Check connection" against each.
+3. A GitHub OAuth app (`GITHUB_CLIENT_ID/SECRET`) — to exercise GitHub sign-in in a browser.
+
+### 9.6 Local environment note
+
+On this machine Windows reserved ports 54327–54426 after a resume (`netsh interface ipv4 show excludedportrange`), which
+stopped a scratch Postgres on 54331; the project default (`pnpm db:local`, 54320) is outside that range.
