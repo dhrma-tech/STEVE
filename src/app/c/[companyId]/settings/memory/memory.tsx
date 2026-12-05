@@ -146,7 +146,7 @@ function MemoryRow({ companyId, memory, editable }: { companyId: string; memory:
           {memory.sourceRunId ? (
             <>
               Learned from{" "}
-              <Link className="text-accent-strong hover:underline" href={`/c/${companyId}/work/${memory.sourceRunId}`}>
+              <Link className="text-accent-strong underline underline-offset-2" href={`/c/${companyId}/work/${memory.sourceRunId}`}>
                 a run
               </Link>
             </>

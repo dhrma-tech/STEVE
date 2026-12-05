@@ -103,7 +103,7 @@ export const defaultBrain: Brain = (req) => {
 
   // Single-shot calls: chat replies and company documents.
   if (req.tools.length === 0) {
-    if (/business plan/i.test(req.system)) {
+    if (/Write the business plan for this company|You write a founder.s first business plan/.test(req.system)) {
       return {
         text: `# Business plan\n\n${DEMO_MARK}\n\n## Product\n${req.request.slice(0, 600)}\n\n## Customer\nSmall and mid-size teams with the problem above.\n\n## Business model\nMonthly subscription, two plans.\n\n## Go to market\nFounder-led sales and content, then a public launch.\n\n## First 90 days\n1. Ship the MVP to 10 design partners.\n2. Reach 20 paying customers.\n3. Decide on the second channel from the data.`
       };

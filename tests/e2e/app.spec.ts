@@ -13,14 +13,23 @@ mkdirSync(SHOTS, { recursive: true });
 
 async function settle(page: Page) {
   // Let entrance fades finish: mid-fade text is blended with the background and reads as low contrast.
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined))
-    )
-  );
+  // In development the first visit to a page can reload it once after compiling; then wait again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await page.waitForLoadState("load");
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined))
+        )
+      );
+      return;
+    } catch (error) {
+      if (!String(error).includes("Execution context was destroyed")) throw error;
+    }
+  }
 }
 
 async function axe(page: Page, label: string) {
@@ -263,9 +272,15 @@ test("the cofounder answers a message, streamed", async ({ page }) => {
   const errors = watchErrors(page);
   const companyId = await signIn(page);
   await page.goto(`/c/${companyId}/cofounder`);
-  await page.getByPlaceholder("Message your cofounder").fill("What should we do first this week?");
-  await page.getByRole("button", { name: "Send" }).click();
+  // A starter opens a new conversation and sends it as the first message.
+  await page.getByRole("button", { name: "What should we focus on this week?" }).first().click();
+  await page.waitForURL(new RegExp(`/c/${companyId}/cofounder/[^/]+$`));
   await expect(page.getByText(/Here is what I would do next/).first()).toBeVisible({ timeout: 60_000 });
+  // A follow-up in the same thread.
+  await page.getByPlaceholder("Message your cofounder").fill("And after that?");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("And after that?")).toBeVisible();
+  await expect(page.getByText(/Here is what I would do next/)).toHaveCount(2, { timeout: 60_000 });
   await shot(page, "cofounder-reply");
   expect(errors).toEqual([]);
 });

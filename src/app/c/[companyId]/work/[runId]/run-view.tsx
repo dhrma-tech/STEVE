@@ -203,14 +203,16 @@ function Facts({ run }: { run: RunDetail }) {
     ["Mode", run.mode.replace(/_/g, " ")]
   ];
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-panel border border-line bg-surface p-4 text-small">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-ink-3">{label}</dt>
-          <dd className="text-right text-ink">{value}</dd>
-        </div>
-      ))}
-      <div className="col-span-2 mt-1 flex items-center justify-between border-t border-line pt-2">
+    <div className="rounded-panel border border-line bg-surface p-4 text-small">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-ink-3">{label}</dt>
+            <dd className="text-right text-ink">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 flex items-center justify-between border-t border-line pt-2">
         <span className="truncate font-mono text-[0.6875rem] text-ink-3">{run.id}</span>
         <button
           aria-label="Copy run id"
@@ -223,7 +225,7 @@ function Facts({ run }: { run: RunDetail }) {
           <Copy size={13} />
         </button>
       </div>
-    </dl>
+    </div>
   );
 }
 
