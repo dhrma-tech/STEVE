@@ -1,7 +1,7 @@
-import { Cofounder } from "./cofounder";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Cofounder" };
-
-export default function CofounderPage() {
-  return <Cofounder threadId={null} />;
+/** Cofounder is a panel on every page now; old links open it on Home. */
+export default async function CofounderPage({ params }: { params: Promise<{ companyId: string }> }) {
+  const { companyId } = await params;
+  redirect(`/c/${companyId}?chat=1`);
 }

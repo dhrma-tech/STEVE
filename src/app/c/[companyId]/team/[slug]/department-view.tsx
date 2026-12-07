@@ -73,7 +73,7 @@ export function DepartmentView({ slug }: { slug: string }) {
               <p className="py-4 text-body text-ink-2">{runs.isLoading ? "Loading…" : "No work yet."}</p>
             )}
           </Section>
-          <Section title="Outputs" action={<Link href={`/c/${companyId}/outputs?view=all&department=${slug}`} className="text-small text-accent-strong hover:underline">All</Link>}>
+          <Section title="Outputs" action={<Link href={`/c/${companyId}/work?tab=outputs&view=all&department=${slug}`} className="text-small text-accent-strong hover:underline">All</Link>}>
             {outputs.data?.items.length ? (
               <ul>
                 {outputs.data.items.map((artifact) => (

@@ -1,6 +1,6 @@
 # STEVE — Status
 
-> **Latest: full audit and fixes, 2026-12-04 — see `docs/AUDIT_REPORT.md` and §G below.** Audit: 2026-12-03 (Phase A, Step 1). **Updated at the Phase A exit, 2026-12-03** — see §E for what changed and §D
+> **Latest: navigation rework (floating sidebar, five places, Cofounder panel), 2026-12-07 — §H.** Full audit and fixes, 2026-12-04 — see `docs/AUDIT_REPORT.md` and §G. Audit: 2026-12-03 (Phase A, Step 1). **Updated at the Phase A exit, 2026-12-03** — see §E for what changed and §D
 > for what is still open. **Phase B (new UI) state, 2026-12-04: see §F.** Older reports (`PROJECT_STATUS_REPORT.md`, `MASTER_GAP_REPORT.md`, `checkpoint-*.md`)
 > describe earlier work and are kept in `docs/archive/` for history only.
 
@@ -339,3 +339,24 @@ Full report with evidence: `docs/AUDIT_REPORT.md`. Summary of what changed:
 
 - A real model run (`ANTHROPIC_API_KEY`): every run so far used the scripted model at the HTTP boundary.
 - Live mode of the ten integrations (each provider's key); GitHub OAuth sign-in (an OAuth app).
+
+---
+
+## H. Navigation rework (2026-12-07)
+
+The workspace is five places plus a Cofounder panel (see `docs/UX_STRATEGY.md` §Navigation model):
+
+| Screen | Route | State |
+|---|---|---|
+| Floating sidebar (desktop) | every `/c/:id` screen | **Complete** — hidden until the pointer reaches the left edge; menus hold it open; keyboard and Escape; E2E `tests/e2e/sidebar.spec.ts` |
+| Home (was Today + Plans) | `/c/:id` (`#plans`) | **Complete** — plans list moved here; `/plans` redirects |
+| Work (Runs + Outputs tabs) | `/c/:id/work[?tab=outputs]` | **Complete** — `/outputs` redirects with its filters; readers unchanged at `/work/:runId`, `/outputs/:artifactId` |
+| Canvas | — | **Removed** (the Orbit stays on the landing page) |
+| Cofounder panel | every `/c/:id` screen | **Complete** for page context, staying open across pages, command buttons and in-app links (E2E with the scripted model); **unverified** with a real model (no key) |
+
+Backend: `sendMessageRequest.page` (optional) → `describePage()` in `src/lib/conversation/service.ts` loads the run,
+output, plan or department for that company only (test: another company's view of the same id reveals nothing), plus
+links to plans and outputs in the company brief. `Message.planId` added.
+
+Not done: Cofounder cannot act on a page beyond starting work and navigating (no approving, accepting outputs or
+editing settings for you; outward actions keep the Inbox hold by design). No live presence.

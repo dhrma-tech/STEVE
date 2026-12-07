@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Do not write AGENTS.md into the repo on `next dev`.
   agentRules: false,
+  // The dev badge would sit on the floating sidebar (bottom left) or the Cofounder button (bottom right).
+  devIndicators: false,
   // Database drivers load at runtime from node_modules instead of being bundled.
   serverExternalPackages: ["pg", "pg-boss", "@prisma/adapter-pg"],
   turbopack: {

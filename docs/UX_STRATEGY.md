@@ -27,29 +27,34 @@ Once: create the company and run setup.
 attention is **work** (a run, or a plan made of runs); departments are *who* does it, outputs are *what came out*,
 and the inbox is *what needs you*.
 
-**Home is "Today"**: not a dashboard of charts but an answer to "what needs me, what is moving, what came out". It
-opens with a single command line (start work or set a goal), then the needs-you queue, live work, recent outputs and
-the department orbit.
+**Home**: not a dashboard of charts but an answer to "what needs me, what is moving, what came out". It opens with a
+single command line (start work or set a goal), then the needs-you queue, live work, plans and recent outputs.
 
 ### Navigation model
 
-Left rail (collapsible to icons; bottom bar on mobile with the five most used):
+Desktop: a **floating sidebar**, hidden until the pointer reaches the left edge (a hairline handle shows as it nears;
+a dot on it when something waits). It slides in, stays while used (including its menus), and slides out when left;
+keyboard focus opens it, Escape closes it. Phones: a bottom bar with all five items.
 
 | Item | Route | Purpose |
 |---|---|---|
-| Today | `/c/:id` | Command line, needs-you, live work, recent outputs |
+| Home | `/c/:id` | Command line, needs-you, live work, plans (`#plans`; `/plans/:planId` review and progress), recent outputs |
 | Inbox | `/c/:id/inbox` | Approvals and questions; badge with the count |
-| Work | `/c/:id/work` | All runs, filterable; `/work/:runId` is the live trace |
-| Plans | `/c/:id/plans` | Goals; `/plans/:planId` review and progress |
-| Outputs | `/c/:id/outputs` | Artifacts to review; `/outputs/:artifactId` reader |
-| Canvas | `/c/:id/canvas` | The Orbit on its own page: who is working, handoffs, who needs you |
+| Work | `/c/:id/work` | Two tabs: Runs (filterable; `/work/:runId` is the live trace) and Outputs (`?tab=outputs`; `/outputs/:artifactId` reader) |
 | Team | `/c/:id/team` | The eight departments; `/team/:slug` charter, agent, settings, recent work |
-| Cofounder | `/c/:id/cofounder` | Conversations; `/cofounder/:threadId` |
-| Settings | `/c/:id/settings` | Company, autonomy and budgets, usage (`/settings/usage`), account |
+| Settings (bottom) | `/c/:id/settings` | Company, autonomy and budgets, usage (`/settings/usage`), integrations, memory, account |
+
+**Cofounder** is not a page: a floating panel on the right of every screen (button bottom right, Cmd/Ctrl+I). It
+keeps its conversation while the founder moves between screens, sends the screen being looked at with each message
+(shown as a "looking at" chip that can be turned off), turns suggested `/run` and `/goal` commands into buttons, and
+links screens in its answers. On wide screens the page makes room for it; on phones it is full screen.
+
+Old routes redirect: `/plans` → Home `#plans`, `/outputs` → Work `?tab=outputs`, `/cofounder[/:threadId]` → Home with
+the panel open on that conversation (`?chat=`). The Canvas page is gone (the Orbit stays on the landing page).
 
 Global: **Cmd/Ctrl+K** command palette (navigate, start work in a department, set a goal, open recent runs and outputs,
-toggle theme, pause agents); **G then I/W/P/O/T/C/S** jumps; **?** lists shortcuts. Every view is a URL (filters in
-the query string) so any state can be linked.
+toggle theme, pause agents); **G then H/I/W/D/S** jumps. Every view is a URL (filters in the query string) so any state
+can be linked.
 
 Outside a company: `/` (landing), `/sign-in`, `/start` (create a company and set it up), `/approve/:token`
 (one-tap approval from email).
@@ -61,17 +66,15 @@ Outside a company: `/` (landing), `/sign-in`, `/start` (create a company and set
 | Landing | `/` | signed out / signed in (shows "Open workspace") |
 | Sign in | `/sign-in` | guest + GitHub / GitHub only / guest only / error / rate limited |
 | Start (onboarding) | `/start` | name step / describe step / setting up (live checklist) / done / model not configured (template plan, said plainly) / error, retry |
-| Today | `/c/:id` | empty (first visit: suggested first goals) / loading / live / all clear / agents paused banner / model not configured banner / error |
+| Home | `/c/:id` | empty (first visit: suggested first goals) / loading / live / all clear / agents paused banner / model not configured banner / plans (none / list / all) / error |
 | Inbox | `/c/:id/inbox` | empty ("nothing needs you") / loading / items with keyboard flow / decided (morphs out) / stale (run ended) / error |
-| Work list | `/c/:id/work` | empty / loading / filtered empty / paginated / live updates |
+| Work | `/c/:id/work[?tab=outputs]` | Runs: empty / loading / filtered empty / paginated / live updates. Outputs: empty / loading / to review / all / filtered |
 | Run trace | `/c/:id/work/:runId` | queued / running (streaming) / waiting for approval / waiting for input / waiting for delegates / completed / failed / cancelled / reconnecting / not found |
-| Plans list | `/c/:id/plans` | empty / loading / list |
 | Plan | `/c/:id/plans/:planId` | drafting (planning live) / proposed (review + approve) / running (step graph) / replanning / reporting / completed (report) / failed / cancelled |
-| Outputs | `/c/:id/outputs` | empty / loading / to review / all / filtered |
 | Output reader | `/c/:id/outputs/:artifactId` | document / report / external link / binary / accepted / changes requested (follow-up run link) / not found |
 | Team | `/c/:id/team` | not set up / eight departments with live state |
 | Department | `/c/:id/team/:slug` | idle / working / settings saving / settings error |
-| Cofounder | `/c/:id/cofounder[/:threadId]` | no threads / empty thread / streaming reply / command started work / model not configured / error |
+| Cofounder (panel) | every `/c/:id` screen | closed / open: new conversation (starters for the screen) / thread / streaming reply / command button / started work or plan / page left out / error |
 | Settings | `/c/:id/settings` | company, autonomy (pause, budgets), account (sign out, everywhere) |
 | Usage | `/c/:id/settings/usage` | no spend / spend by day, department, agent, model |
 | One-tap approval | `/approve/:token` | confirm / done / expired / already decided |

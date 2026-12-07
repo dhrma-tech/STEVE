@@ -99,7 +99,15 @@ export const reviewArtifactRequest = z.discriminatedUnion("decision", [
 
 // Chat
 export const createThreadRequest = z.object({ title: z.string().trim().max(120).optional() });
-export const sendMessageRequest = z.object({ body: text(8000) });
+/** The screen the founder is on when they message Cofounder. The server looks the entity up itself (tenant-scoped). */
+export const pageContextSchema = z.object({
+  kind: z.enum(["home", "inbox", "work", "outputs", "run", "output", "plan", "team", "department", "settings", "other"]),
+  path: z.string().trim().max(300),
+  /** Run, artifact or plan id, or department slug, for the detail screens. */
+  entityId: z.string().trim().max(120).optional()
+});
+export type PageContext = z.infer<typeof pageContextSchema>;
+export const sendMessageRequest = z.object({ body: text(8000), page: pageContextSchema.optional() });
 
 // Usage
 export const usageQuery = z.object({ days: z.coerce.number().int().min(1).max(90).default(30) });

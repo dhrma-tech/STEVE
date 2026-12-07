@@ -29,6 +29,7 @@ import * as messagesRoute from "@/app/api/orgs/[orgId]/conversations/[threadId]/
 import * as runsRoute from "@/app/api/orgs/[orgId]/runs/route";
 import * as approvalsRoute from "@/app/api/orgs/[orgId]/approvals/route";
 import * as decideRoute from "@/app/api/orgs/[orgId]/approvals/[approvalId]/decide/route";
+import { describePage } from "@/lib/conversation/service";
 import { call, readSse, signOut } from "../support/http";
 
 const data = <T,>(res: { body: unknown }) => (res.body as { data: T }).data;
@@ -123,6 +124,37 @@ describe("conversations", () => {
     expect(messages.map((m) => m.sender)).toEqual(["user", "assistant", "user", "assistant"]);
     expect(data<unknown[]>(await call(threadsRoute.GET, { params: { orgId } }))).toHaveLength(1);
     await drainAll();
+  });
+
+  it("answers with the screen the founder has open, looked up for this company only", async () => {
+    const run = await prisma.run.findFirstOrThrow({ where: { organizationId: orgId, parentRunId: null }, orderBy: { createdAt: "desc" } });
+    const seen: string[] = [];
+    setModelTransport(
+      scriptedTransport((req) => {
+        seen.push(req.system);
+        return { text: "Looking at it." };
+      })
+    );
+    try {
+      const thread = threadSchema.parse(data(await call(threadsRoute.POST, { params: { orgId }, body: {} })));
+      const page = { kind: "run", path: `/c/${orgId}/work/${run.id}`, entityId: run.id };
+      const res = await call(messagesRoute.POST, { params: { orgId, threadId: thread.id }, body: { body: "What is this doing?", page } });
+      await readSse(res.raw, (all) => all.some((e) => e.data.type === "end"));
+      expect(seen.at(-1)).toContain("<current_page>");
+      expect(seen.at(-1)).toContain(run.requestText.split("\n")[0]!.slice(0, 40));
+
+      // Another company's view of this run id names the screen but reveals nothing about it.
+      const otherId = companySchema.parse(data(await call(companiesRoute.POST, { body: { name: "Other Co" } }))).id;
+      const foreign = await describePage(otherId, { kind: "run", path: `/c/${otherId}/work/${run.id}`, entityId: run.id });
+      expect(foreign).toContain("Screen:");
+      expect(foreign).not.toContain(run.requestText.split("\n")[0]!.slice(0, 40));
+
+      // A malformed page is a validation error, not a silent drop.
+      const bad = await call(messagesRoute.POST, { params: { orgId, threadId: thread.id }, body: { body: "Hi", page: { kind: "nowhere", path: "/" } } });
+      expect(bad.status).toBe(422);
+    } finally {
+      setModelTransport(scriptedTransport());
+    }
   });
 });
 

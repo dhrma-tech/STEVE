@@ -96,19 +96,18 @@ test("public pages render and pass axe", async ({ page }) => {
 });
 
 const SCREENS = (id: string): Array<[string, string, RegExp | string]> => [
-  ["today", `/c/${id}`, /Northwind|Needs you/],
+  ["home", `/c/${id}`, /Northwind|Needs you/],
   ["inbox", `/c/${id}/inbox`, "Inbox"],
   ["work", `/c/${id}/work`, "Work"],
-  ["plans", `/c/${id}/plans`, "Plans"],
-  ["outputs", `/c/${id}/outputs?view=all`, "Outputs"],
-  ["canvas", `/c/${id}/canvas`, "Canvas"],
+  ["outputs", `/c/${id}/work?tab=outputs&view=all`, "Work"],
   ["team", `/c/${id}/team`, "Team"],
   ["department", `/c/${id}/team/marketing`, "Marketing"],
-  ["cofounder", `/c/${id}/cofounder`, "Cofounder"],
   ["settings", `/c/${id}/settings`, "Settings"],
   ["integrations", `/c/${id}/settings/integrations`, "Integrations"],
   ["memory", `/c/${id}/settings/memory`, "Memory"],
-  ["usage", `/c/${id}/settings/usage`, "Usage"]
+  ["usage", `/c/${id}/settings/usage`, "Usage"],
+  // Last: the panel stays open (remembered) once opened.
+  ["cofounder", `/c/${id}?chat=1`, /Northwind|Needs you/]
 ];
 
 for (const theme of ["light", "dark"] as const) {
@@ -133,13 +132,13 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("toolbar", { name: "Filter the trace" })).toBeVisible();
       await shot(page, "run-light");
       for (const v of await axe(page, "run")) violations.push(`run: ${v.id}`);
-      await page.goto(`/c/${companyId}/outputs?view=all`);
+      await page.goto(`/c/${companyId}/work?tab=outputs&view=all`);
       await page.locator("main ul li a").first().click();
       await page.waitForURL(/\/outputs\/[^/]+$/);
       await shot(page, "output-light");
       for (const v of await axe(page, "output")) violations.push(`output: ${v.id}`);
-      await page.goto(`/c/${companyId}/plans`);
-      await page.locator("main ul li a").first().click();
+      await page.goto(`/c/${companyId}`);
+      await page.locator("#plans ul li a").first().click();
       await page.waitForURL(/\/plans\/[^/]+$/);
       await shot(page, "plan-light");
       for (const v of await axe(page, "plan")) violations.push(`plan: ${v.id}`);
@@ -153,14 +152,14 @@ for (const width of [360, 375]) {
   test(`phone width ${width}px: bottom bar, no horizontal scroll`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     const companyId = await signIn(page);
-    for (const path of ["", "/inbox", "/work", "/outputs", "/team", "/plans", "/settings", "/settings/integrations", "/settings/memory", "/cofounder", "/canvas"]) {
+    for (const path of ["", "/inbox", "/work", "/work?tab=outputs", "/team", "/settings", "/settings/integrations", "/settings/memory", "?chat=1"]) {
       await page.goto(`/c/${companyId}${path}`);
       await page.locator("h1").first().waitFor();
       await waitForData(page);
       await settle(page);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `horizontal overflow on ${path || "/"}`).toBeLessThanOrEqual(0);
-      if (width === 360) await shot(page, `mobile${path.replace(/\//g, "-") || "-today"}`);
+      if (width === 360) await shot(page, `mobile${path.replace(/[^\w-]/g, "-") || "-home"}`);
     }
     await expect(page.getByRole("navigation", { name: "Main" }).last()).toBeVisible();
   });
@@ -270,20 +269,40 @@ test("a goal becomes a plan the founder approves; the departments carry it out",
   expect(errors).toEqual([]);
 });
 
-test("the cofounder answers a message, streamed", async ({ page }) => {
+test("the cofounder panel sees the page, keeps the conversation across pages, and offers commands", async ({ page }) => {
   const errors = watchErrors(page);
   const companyId = await signIn(page);
-  await page.goto(`/c/${companyId}/cofounder`);
-  // A starter opens a new conversation and sends it as the first message.
-  await page.getByRole("button", { name: "What should we focus on this week?" }).first().click();
-  await page.waitForURL(new RegExp(`/c/${companyId}/cofounder/[^/]+$`));
-  await expect(page.getByText(/Here is what I would do next/).first()).toBeVisible({ timeout: 60_000 });
-  // A follow-up in the same thread.
-  await page.getByPlaceholder("Message your cofounder").fill("And after that?");
-  await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByText("And after that?")).toBeVisible();
-  await expect(page.getByText(/Here is what I would do next/)).toHaveCount(2, { timeout: 60_000 });
-  await shot(page, "cofounder-reply");
+  // On a run's trace, open the panel: it says what it is looking at.
+  await page.goto(`/c/${companyId}/work`);
+  await page.locator("main ul li a").first().click();
+  await page.waitForURL(/\/work\/[^/]+$/);
+  await page.getByRole("button", { name: "Open Cofounder" }).click();
+  const panel = page.getByRole("complementary", { name: "Cofounder" });
+  await expect(panel).toHaveAttribute("data-state", "open");
+  await expect(panel.getByRole("button", { name: /^Run · / })).toBeVisible();
+  // A starter fits the page; the reply (scripted model) shows the page reached the server.
+  await panel.getByRole("button", { name: "What did this run do, in plain words?" }).click();
+  await expect(panel.getByText(/I can see you are on a run.s trace/)).toBeVisible({ timeout: 60_000 });
+  await expect(panel.getByRole("button", { name: /\/goal .*Plan it/ })).toBeVisible();
+  await shot(page, "cofounder-run");
+
+  // Moving to Home keeps the panel and the conversation; the next message carries the new page.
+  await page.mouse.move(4, 400); // the floating sidebar opens at the left edge
+  await page.getByRole("complementary", { name: "Sidebar" }).getByRole("link", { name: "Home" }).click();
+  await page.waitForURL(new RegExp(`/c/${companyId}$`));
+  await expect(panel).toHaveAttribute("data-state", "open");
+  await expect(panel.locator("p", { hasText: "What did this run do, in plain words?" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Home" })).toBeVisible();
+  await panel.getByPlaceholder(/Ask about this page/).fill("And here?");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByText(/I can see you are on Home/)).toBeVisible({ timeout: 60_000 });
+  await shot(page, "cofounder-home");
+
+  // Escape closes it; the button brings it back with the same conversation.
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveAttribute("data-state", "closed");
+  await page.getByRole("button", { name: "Open Cofounder" }).click();
+  await expect(panel.locator("p", { hasText: "And here?" })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -292,9 +311,9 @@ test("command palette opens with Ctrl+K and navigates", async ({ page }) => {
   await page.keyboard.press("Control+k");
   const box = page.getByRole("combobox", { name: "Command" });
   await expect(box).toBeVisible();
-  await box.fill("outputs");
+  await box.fill("team");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/c/${companyId}/outputs`));
+  await expect(page).toHaveURL(new RegExp(`/c/${companyId}/team`));
   await page.keyboard.press("g");
   await page.keyboard.press("i");
   await expect(page).toHaveURL(new RegExp(`/c/${companyId}/inbox`));
@@ -303,7 +322,7 @@ test("command palette opens with Ctrl+K and navigates", async ({ page }) => {
 test("reduced motion: nothing animates longer than a blink", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const companyId = await signIn(page);
-  for (const path of ["", "/canvas", "/work"]) {
+  for (const path of ["", "/work?tab=outputs", "/work", "?chat=1"]) {
     await page.goto(`/c/${companyId}${path}`);
     await page.locator("h1").first().waitFor();
     const long = await page.evaluate(() =>

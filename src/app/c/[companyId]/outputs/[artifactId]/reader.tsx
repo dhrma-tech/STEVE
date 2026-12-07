@@ -37,8 +37,8 @@ export function Reader({ artifactId }: { artifactId: string }) {
 
   return (
     <Page width="reading">
-      <Link href={`/c/${companyId}/outputs`} className="inline-flex items-center gap-1 text-small text-ink-3 hover:text-ink">
-        <ArrowLeft size={14} aria-hidden /> Outputs
+      <Link href={`/c/${companyId}/work?tab=outputs`} className="inline-flex items-center gap-1 text-small text-ink-3 hover:text-ink">
+        <ArrowLeft size={14} aria-hidden /> Work · Outputs
       </Link>
       {data && review ? (
         <>

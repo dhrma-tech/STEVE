@@ -1,7 +1,7 @@
-import { Today } from "./today";
+import { Home } from "./home";
 
-export const metadata = { title: "Today" };
+export const metadata = { title: "Home" };
 
-export default function TodayPage() {
-  return <Today />;
+export default function HomePage() {
+  return <Home />;
 }

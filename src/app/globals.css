@@ -194,6 +194,156 @@
   animation: skeleton-sheen 1.4s linear infinite;
 }
 
+/* Floating sidebar: slides in on the enter curve, out on the faster leave curve. */
+.sidebar-panel {
+  translate: calc(-100% - 20px) 0;
+  scale: 0.985;
+  opacity: 0;
+  transform-origin: left center;
+  pointer-events: none;
+  transition:
+    translate 190ms var(--ease-in),
+    scale 190ms var(--ease-in),
+    opacity 150ms var(--ease-in) 30ms;
+}
+.sidebar-panel[data-state="open"] {
+  translate: 0 0;
+  scale: 1;
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    translate 240ms var(--ease-out),
+    scale 240ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+/* Contents follow the panel in, one row after another; on close they leave together. */
+.sidebar-panel .sidebar-item {
+  opacity: 0;
+  translate: -8px 0;
+  transition:
+    opacity 100ms var(--ease-in),
+    translate 100ms var(--ease-in),
+    color 150ms var(--ease-out);
+}
+.sidebar-panel[data-state="open"] .sidebar-item {
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 200ms var(--ease-out) calc(40ms + var(--i, 0) * 14ms),
+    translate 220ms var(--ease-out) calc(40ms + var(--i, 0) * 14ms),
+    color 150ms var(--ease-out);
+}
+/* The hover and current-page pills glide between rows. */
+.sidebar-pill {
+  top: 0;
+  transition: opacity 150ms var(--ease-out);
+}
+.sidebar-pill.is-animated {
+  transition:
+    translate 220ms var(--ease-out),
+    height 220ms var(--ease-out),
+    opacity 150ms var(--ease-out);
+}
+/* Cofounder panel: slides in from the right edge (full screen on phones, rising from below). */
+.cofounder-panel {
+  translate: 0 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate 190ms var(--ease-in),
+    opacity 150ms var(--ease-in);
+}
+@media (min-width: 48rem) {
+  .cofounder-panel {
+    translate: calc(100% + 20px) 0;
+    scale: 0.985;
+    transform-origin: right center;
+    transition:
+      translate 190ms var(--ease-in),
+      scale 190ms var(--ease-in),
+      opacity 150ms var(--ease-in) 30ms;
+  }
+}
+.cofounder-panel[data-state="open"] {
+  translate: 0 0;
+  scale: 1;
+  opacity: 1;
+  pointer-events: auto;
+  transition:
+    translate 240ms var(--ease-out),
+    scale 240ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+/* Wide screens make room for the panel instead of covering the page it is talking about. */
+.workspace-main {
+  transition: padding-right 240ms var(--ease-out);
+}
+@media (min-width: 80rem) {
+  .workspace-main[data-cofounder="open"] {
+    padding-right: 416px;
+  }
+}
+/* The button that opens Cofounder: steps aside while the panel is open. */
+.cofounder-toggle {
+  transition:
+    translate 220ms var(--ease-out),
+    scale 220ms var(--ease-out),
+    opacity 180ms var(--ease-out),
+    background-color 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+.cofounder-toggle[data-hidden="true"] {
+  translate: 0 8px;
+  scale: 0.92;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Tab underline and segmented thumb glide to the chosen option. */
+.tab-indicator.is-animated {
+  transition:
+    translate 220ms var(--ease-out),
+    width 220ms var(--ease-out);
+}
+/* Edge handle: a hairline that grows as the pointer approaches. */
+.sidebar-handle {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+@media (min-width: 48rem) {
+  .sidebar-handle { display: flex; }
+}
+.sidebar-handle-bar {
+  width: 3px;
+  height: 28px;
+  border-radius: 9999px;
+  background: var(--line-strong);
+  opacity: 0;
+  transition: height 200ms var(--ease-out), opacity 200ms var(--ease-out), background-color 200ms var(--ease-out);
+}
+.sidebar-handle.is-near .sidebar-handle-bar {
+  height: 56px;
+  opacity: 1;
+  background: var(--field);
+}
+.sidebar-handle.is-open .sidebar-handle-bar,
+.sidebar-handle.is-open .sidebar-handle-dot {
+  opacity: 0;
+}
+.sidebar-handle-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--state-needs);
+  transition: opacity 150ms var(--ease-out);
+}
+/* Touch screens cannot hover: keep the handle visible as the thing to tap. */
+@media (hover: none) {
+  .sidebar-handle-bar { opacity: 0.8; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
@@ -201,6 +351,11 @@
     transition-duration: 0.001ms !important;
   }
   .live-dot { animation: none; }
+  /* No sliding: the sidebar simply appears and disappears. */
+  .sidebar-panel,
+  .sidebar-panel .sidebar-item,
+  .cofounder-panel,
+  .cofounder-toggle { translate: 0 0 !important; scale: 1 !important; }
 }
 
 /* Reading measure for documents and reports. */

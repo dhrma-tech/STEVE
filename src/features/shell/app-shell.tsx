@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, LogOut, MoreHorizontal, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CofounderDock, useCofounderState } from "@/features/cofounder/dock";
 import { ActivityProvider, useActivity } from "@/lib/client/activity";
 import { api } from "@/lib/client/api";
 import { useApprovals, useOverview, useSession } from "@/lib/client/queries";
@@ -15,7 +16,8 @@ import { Skeleton } from "@/ui/skeleton";
 import { MenuContent, MenuItem, MenuLabel, MenuRoot, MenuSeparator, MenuTrigger } from "@/ui/menu";
 import { toast } from "@/ui/toast";
 import { CommandPalette } from "./command-palette";
-import { activeKey, NAV } from "./nav";
+import { FloatingSidebar, useSidebarLock } from "./floating-sidebar";
+import { activeKey, ALL_NAV } from "./nav";
 import { useGlobalShortcuts } from "./shortcuts";
 
 export function AppShell({ companyId, children }: { companyId: string; children: React.ReactNode }) {
@@ -29,7 +31,10 @@ export function AppShell({ companyId, children }: { companyId: string; children:
 function ShellFrame({ companyId, children }: { companyId: string; children: React.ReactNode }) {
   const pathname = usePathname();
   const [palette, setPalette] = useState(false);
-  const openers = useMemo(() => ({ palette: () => setPalette(true) }), []);
+  const openPalette = useCallback(() => setPalette(true), []);
+  const cofounder = useCofounderState(companyId);
+  const toggleCofounder = cofounder.toggle;
+  const openers = useMemo(() => ({ palette: openPalette, cofounder: toggleCofounder }), [openPalette, toggleCofounder]);
   useGlobalShortcuts(companyId, openers);
   const current = activeKey(pathname, companyId);
   const inboxCount = useInboxCount(companyId);
@@ -37,59 +42,20 @@ function ShellFrame({ companyId, children }: { companyId: string; children: Reac
   const paused = overview.data?.spend.paused;
 
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr]">
+    <div className="min-h-dvh">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-control focus:bg-surface focus:px-3 focus:py-2">
         Skip to content
       </a>
-      {/* Rail (tablet and desktop) */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-paper md:flex">
-        <div className="px-3 pt-3">
-          <CompanySwitcher companyId={companyId} />
-        </div>
-        <div className="px-3 pt-3">
-          <button
-            onClick={() => setPalette(true)}
-            className="flex h-8 w-full items-center gap-2 rounded-control border border-line bg-surface px-2.5 text-small text-ink-3 transition-colors hover:border-field/60 hover:text-ink-2"
-          >
-            <Search size={14} aria-hidden />
-            <span className="flex-1 text-left">Go to or hand off…</span>
-          </button>
-        </div>
-        <nav aria-label="Main" className="mt-4 flex flex-col gap-0.5 px-2">
-          {NAV.map((item) => {
-            const active = current === item.key;
-            const count = item.key === "inbox" ? inboxCount : 0;
-            return (
-              <Link
-                key={item.key}
-                href={item.href(companyId)}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "group flex h-8 items-center gap-2.5 rounded-control px-2 text-small transition-colors",
-                  active ? "bg-surface text-ink shadow-[inset_0_0_0_1px_var(--line)]" : "text-ink-2 hover:bg-surface-2 hover:text-ink"
-                )}
-              >
-                <item.icon size={15} aria-hidden className={active ? "text-ink" : "text-ink-3 group-hover:text-ink-2"} />
-                <span className="flex-1">{item.label}</span>
-                {count > 0 ? (
-                  <span className="rounded-full bg-needs-soft px-1.5 font-mono text-[0.6875rem] font-medium text-needs" aria-label={`${count} waiting`}>
-                    {count}
-                  </span>
-                ) : null}
-              </Link>
-            );
-          })}
-        </nav>
-        <div className="mt-auto flex flex-col gap-2 border-t border-line p-3">
-          {paused ? (
-            <Link href={`/c/${companyId}/settings`} className="flex items-center gap-2 rounded-control bg-needs-soft px-2 py-1.5 text-micro font-medium text-needs">
-              <span className="h-1.5 w-1.5 rounded-full bg-needs" aria-hidden />
-              Agents paused
-            </Link>
-          ) : null}
-          <UserMenu companyId={companyId} />
-        </div>
-      </aside>
+      {/* Floating sidebar (tablet and desktop): hidden until the pointer reaches the left edge */}
+      <FloatingSidebar
+        companyId={companyId}
+        current={current}
+        inboxCount={inboxCount}
+        paused={!!paused}
+        onOpenPalette={openPalette}
+        header={<CompanySwitcher companyId={companyId} />}
+        footer={<UserMenu companyId={companyId} />}
+      />
 
       {/* Top bar (mobile) */}
       <header className="sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-line bg-paper/95 px-4 backdrop-blur md:hidden">
@@ -101,25 +67,31 @@ function ShellFrame({ companyId, children }: { companyId: string; children: Reac
         </button>
       </header>
 
-      <main id="main" tabIndex={-1} className="min-w-0 pb-20 focus:outline-none md:pb-0">
-        <ClientOnly fallback={<PageFallback />}>{children}</ClientOnly>
+      <main id="main" tabIndex={-1} data-cofounder={cofounder.open ? "open" : "closed"} className="workspace-main min-w-0 pb-36 focus:outline-none md:pb-16">
+        <PageTransition section={current}>
+          <ClientOnly fallback={<PageFallback />}>{children}</ClientOnly>
+        </PageTransition>
       </main>
 
       {/* Bottom bar (mobile) */}
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        {NAV.filter((n) => n.mobile).map((item) => {
+        {ALL_NAV.map((item) => {
           const active = current === item.key;
           const count = item.key === "inbox" ? inboxCount : 0;
           return (
-            <Link key={item.key} href={item.href(companyId)} aria-current={active ? "page" : undefined} className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem]", active ? "text-ink" : "text-ink-3")}>
+            <Link key={item.key} href={item.href(companyId)} aria-current={active ? "page" : undefined} className={cn("relative flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem] transition-colors duration-150", active ? "text-ink" : "text-ink-3")}>
               <item.icon size={18} aria-hidden />
               {item.label}
               {count > 0 ? <span className="absolute right-[26%] top-2 h-2 w-2 rounded-full bg-needs" aria-label={`${count} waiting`} /> : null}
             </Link>
           );
         })}
-        <MoreMenu companyId={companyId} current={current} />
       </nav>
+
+      {/* Cofounder: a floating panel on the right, on every page */}
+      <Suspense fallback={null}>
+        <CofounderDock companyId={companyId} state={cofounder} />
+      </Suspense>
 
       <CommandPalette companyId={companyId} open={palette} onOpenChange={setPalette} />
     </div>
@@ -137,8 +109,9 @@ function CompanySwitcher({ companyId, compact = false }: { companyId: string; co
   const session = useSession();
   const router = useRouter();
   const current = session.data?.companies.find((c) => c.id === companyId);
+  const lock = useSidebarLock();
   return (
-    <MenuRoot>
+    <MenuRoot onOpenChange={lock}>
       <MenuTrigger asChild>
         <button className={cn("flex w-full items-center gap-2 rounded-control text-left hover:bg-surface-2", compact ? "h-9 px-1" : "h-10 px-2")}>
           <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] bg-ink font-display text-[0.9rem] text-paper">
@@ -170,8 +143,9 @@ function UserMenu({ companyId }: { companyId: string }) {
   const session = useSession();
   const signOut = useSignOut();
   const name = session.data?.user?.name ?? session.data?.user?.email ?? "You";
+  const lock = useSidebarLock();
   return (
-    <MenuRoot>
+    <MenuRoot onOpenChange={lock}>
       <MenuTrigger asChild>
         <button className="flex h-9 w-full items-center gap-2 rounded-control px-1.5 text-left hover:bg-surface-2">
           <span aria-hidden className="flex h-6 w-6 items-center justify-center rounded-full bg-surface-2 text-micro font-medium text-ink-2">
@@ -183,34 +157,11 @@ function UserMenu({ companyId }: { companyId: string }) {
       </MenuTrigger>
       <MenuContent align="start">
         <MenuItem onSelect={() => toast(`Theme: ${cycleTheme()}`)}>Switch theme</MenuItem>
-        <MenuItem onSelect={() => router.push(`/c/${companyId}/settings`)}>Settings</MenuItem>
+        <MenuItem onSelect={() => router.push(`/c/${companyId}/settings/usage`)}>Usage</MenuItem>
         <MenuSeparator />
         <MenuItem onSelect={() => void signOut()}>
           <LogOut size={14} aria-hidden /> Sign out
         </MenuItem>
-      </MenuContent>
-    </MenuRoot>
-  );
-}
-
-function MoreMenu({ companyId, current }: { companyId: string; current: string }) {
-  const router = useRouter();
-  const more = NAV.filter((n) => !n.mobile);
-  const active = more.some((n) => n.key === current);
-  return (
-    <MenuRoot>
-      <MenuTrigger asChild>
-        <button className={cn("flex h-14 flex-col items-center justify-center gap-0.5 text-[0.6875rem]", active ? "text-ink" : "text-ink-3")}>
-          <MoreHorizontal size={18} aria-hidden />
-          More
-        </button>
-      </MenuTrigger>
-      <MenuContent align="end">
-        {more.map((item) => (
-          <MenuItem key={item.key} onSelect={() => router.push(item.href(companyId))}>
-            <item.icon size={14} aria-hidden /> {item.label}
-          </MenuItem>
-        ))}
       </MenuContent>
     </MenuRoot>
   );
@@ -228,6 +179,25 @@ export function useSignOut() {
     queryClient.clear();
     hardNavigate("/sign-in");
   }, [queryClient]);
+}
+
+/** Switching sections fades the new page up 4px. The first page and reduced motion get no animation. */
+function PageTransition({ section, children }: { section: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const previous = useRef(section);
+  useEffect(() => {
+    if (previous.current === section) return;
+    previous.current = section;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    ref.current?.animate(
+      [
+        { opacity: 0, transform: "translateY(4px)" },
+        { opacity: 1, transform: "none" }
+      ],
+      { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" }
+    );
+  }, [section]);
+  return <div ref={ref}>{children}</div>;
 }
 
 function PageFallback() {

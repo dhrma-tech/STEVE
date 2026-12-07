@@ -412,6 +412,8 @@ export const messageSchema = z.object({
   body: z.string(),
   /** A run this message started (`/run` or "do it" replies), for a live card. */
   runId: idSchema.nullable(),
+  /** A plan this message started (`/goal`). */
+  planId: idSchema.nullable(),
   status: z.enum(["complete", "streaming", "error"]),
   createdAt: isoDateSchema
 });

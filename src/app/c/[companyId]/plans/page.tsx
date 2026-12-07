@@ -1,7 +1,7 @@
-import { Plans } from "./plans";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Plans" };
-
-export default function PlansPage() {
-  return <Plans />;
+/** Plans live on Home now. */
+export default async function PlansPage({ params }: { params: Promise<{ companyId: string }> }) {
+  const { companyId } = await params;
+  redirect(`/c/${companyId}#plans`);
 }

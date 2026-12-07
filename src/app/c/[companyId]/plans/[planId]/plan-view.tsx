@@ -40,8 +40,8 @@ export function PlanView({ planId }: { planId: string }) {
   const done = data?.nodes.filter((n) => n.status === "done").length ?? 0;
   return (
     <Page>
-      <Link href={`/c/${companyId}/plans`} className="inline-flex items-center gap-1 text-small text-ink-3 hover:text-ink">
-        <ArrowLeft size={14} aria-hidden /> Plans
+      <Link href={`/c/${companyId}#plans`} className="inline-flex items-center gap-1 text-small text-ink-3 hover:text-ink">
+        <ArrowLeft size={14} aria-hidden /> Home
       </Link>
       <header className="mt-3 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-3xl">

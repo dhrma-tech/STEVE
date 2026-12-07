@@ -12,7 +12,7 @@ import { cycleTheme } from "@/lib/client/theme";
 import { cn } from "@/ui/cn";
 import { toast } from "@/ui/toast";
 import { DepartmentGlyph } from "../department-glyph";
-import { NAV } from "./nav";
+import { ALL_NAV } from "./nav";
 
 type Item = { id: string; group: string; label: string; hint?: string; icon: React.ReactNode; run: () => void | Promise<void> };
 
@@ -79,7 +79,7 @@ export function CommandPalette({ companyId, open, onOpenChange }: { companyId: s
       }
     }
 
-    for (const nav of NAV) if (match(nav.label)) out.push({ id: `nav-${nav.key}`, group: "Go to", label: nav.label, icon: <nav.icon size={15} />, run: () => go(nav.href(companyId)) });
+    for (const nav of ALL_NAV) if (match(nav.label)) out.push({ id: `nav-${nav.key}`, group: "Go to", label: nav.label, icon: <nav.icon size={15} />, run: () => go(nav.href(companyId)) });
     for (const department of departments.data ?? []) {
       if (match(department.name)) out.push({ id: `dept-${department.slug}`, group: "Departments", label: department.name, icon: <DepartmentGlyph slug={department.slug} size={15} />, run: () => go(`/c/${companyId}/team/${department.slug}`) });
     }

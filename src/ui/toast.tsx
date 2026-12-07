@@ -31,7 +31,7 @@ const subscribe = (listener: () => void) => {
 export function Toaster() {
   const items = useSyncExternalStore(subscribe, () => toasts, () => toasts);
   return (
-    <div aria-live="polite" aria-relevant="additions" className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 max-md:bottom-20">
+    <div aria-live="polite" aria-relevant="additions" className="pointer-events-none fixed bottom-20 right-4 z-[60] flex w-[min(360px,calc(100vw-32px))] flex-col gap-2 max-md:bottom-36">
       {items.map((item) => (
         <div
           key={item.id}

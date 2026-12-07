@@ -7,12 +7,14 @@ import { useEffect, useState } from "react";
 import { ArtifactRow } from "@/features/artifact-row";
 import { Composer } from "@/features/composer";
 import { Page, PageHeader, Section, useCompanyId } from "@/features/page";
+import { PLAN_STATE } from "@/features/plan-state";
 import { RunRow } from "@/features/run-row";
 import { errorMessage } from "@/lib/client/api";
-import { useApprovals, useOverview } from "@/lib/client/queries";
+import { ago, cents } from "@/lib/client/format";
+import { useApprovals, useOverview, usePlans } from "@/lib/client/queries";
 import { ErrorNote } from "@/ui/empty";
 import { ListSkeleton, Skeleton } from "@/ui/skeleton";
-import { RiskBadge } from "@/ui/state";
+import { RiskBadge, StatePill } from "@/ui/state";
 
 const FIRST_GOALS = [
   "Prepare a launch plan for our first public release",
@@ -20,7 +22,8 @@ const FIRST_GOALS = [
   "Find twenty potential first customers and draft an intro email for each segment"
 ];
 
-export function Today() {
+/** Home: what needs the founder, work in progress, plans, and recent outputs. */
+export function Home() {
   const companyId = useCompanyId();
   const router = useRouter();
   const overview = useOverview(companyId);
@@ -45,8 +48,8 @@ export function Today() {
     ? [
         { n: data.counts.approvals, label: "approval", href: `/c/${companyId}/inbox` },
         { n: data.counts.questions, label: "question", href: `/c/${companyId}/inbox` },
-        { n: data.counts.plansToReview, label: "plan to review", many: "plans to review", href: `/c/${companyId}/plans` },
-        { n: data.counts.artifactsToReview, label: "output to review", many: "outputs to review", href: `/c/${companyId}/outputs` },
+        { n: data.counts.plansToReview, label: "plan to review", many: "plans to review", href: `/c/${companyId}#plans` },
+        { n: data.counts.artifactsToReview, label: "output to review", many: "outputs to review", href: `/c/${companyId}/work?tab=outputs` },
         { n: data.counts.memoriesToReview, label: "learned fact to check", many: "learned facts to check", href: `/c/${companyId}/settings/memory` }
       ].filter((item) => item.n > 0)
     : [];
@@ -138,7 +141,9 @@ export function Today() {
             </Section>
           ) : null}
 
-          <Section title="Recent outputs" action={<Link href={`/c/${companyId}/outputs`} className="text-small text-accent-strong hover:underline">All outputs</Link>}>
+          <PlansSection companyId={companyId} />
+
+          <Section title="Recent outputs" action={<Link href={`/c/${companyId}/work?tab=outputs`} className="text-small text-accent-strong hover:underline">All outputs</Link>}>
             {!data ? (
               <ListSkeleton rows={3} />
             ) : data.recentArtifacts.length === 0 ? (
@@ -158,3 +163,66 @@ export function Today() {
   );
 }
 
+
+const PLANS_SHOWN = 6;
+
+/** Plans, newest first: a goal becomes steps across departments and waits for the founder's approval. */
+function PlansSection({ companyId }: { companyId: string }) {
+  const plans = usePlans(companyId);
+  const [all, setAll] = useState(false);
+  const list = plans.data?.plans ?? [];
+  const shown = all ? list : list.slice(0, PLANS_SHOWN);
+
+  // Links to /c/:id#plans arrive before the list renders: scroll once it has.
+  useEffect(() => {
+    if (plans.data && window.location.hash === "#plans") document.getElementById("plans")?.scrollIntoView({ block: "start" });
+  }, [plans.data]);
+
+  return (
+    <Section
+      id="plans"
+      title="Plans"
+      action={
+        list.length > PLANS_SHOWN ? (
+          <button onClick={() => setAll((v) => !v)} className="text-small text-accent-strong hover:underline">
+            {all ? "Show fewer" : `All ${list.length}`}
+          </button>
+        ) : undefined
+      }
+    >
+      {plans.error ? <ErrorNote message={errorMessage(plans.error)} onRetry={() => void plans.refetch()} /> : null}
+      {plans.isLoading ? <ListSkeleton rows={3} label="Loading plans" /> : null}
+      {plans.data && list.length === 0 ? (
+        <p className="py-4 text-body text-ink-2">No plans yet. Write a goal above with “Plan a goal”: the Chief of Staff drafts the steps and asks for your review.</p>
+      ) : null}
+      <ul>
+        {shown.map((plan) => {
+          const state = PLAN_STATE[plan.status] ?? PLAN_STATE.cancelled!;
+          return (
+            <li key={plan.id} className="enter border-b border-line last:border-b-0">
+              <Link href={`/c/${companyId}/plans/${plan.id}`} className="group grid min-h-12 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-2.5 sm:grid-cols-[1fr_170px_110px_90px]">
+                <span className="min-w-0">
+                  <span className="block truncate text-body text-ink group-hover:underline group-hover:underline-offset-2">{plan.goal}</span>
+                  {plan.outcome ? <span className="block truncate text-small text-ink-3">{plan.outcome}</span> : null}
+                </span>
+                <StatePill tone={state.tone} className="justify-self-end sm:justify-self-start">
+                  {state.label}
+                </StatePill>
+                <span className="hidden text-small text-ink-2 sm:block">
+                  {plan.steps ? (
+                    <>
+                      <span className="font-mono">{plan.done}</span>/<span className="font-mono">{plan.steps}</span> steps
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </span>
+                <span className="hidden text-right text-small text-ink-3 sm:block">{plan.estimatedCostCents ? `~${cents(plan.estimatedCostCents)}` : ago(plan.createdAt)}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}

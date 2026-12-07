@@ -1,8 +1,7 @@
-import { Cofounder } from "../cofounder";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "Cofounder" };
-
-export default async function ThreadPage({ params }: { params: Promise<{ threadId: string }> }) {
-  const { threadId } = await params;
-  return <Cofounder threadId={threadId} />;
+/** Cofounder is a panel on every page now; old thread links open that conversation in it, on Home. */
+export default async function ThreadPage({ params }: { params: Promise<{ companyId: string; threadId: string }> }) {
+  const { companyId, threadId } = await params;
+  redirect(`/c/${companyId}?chat=${encodeURIComponent(threadId)}`);
 }

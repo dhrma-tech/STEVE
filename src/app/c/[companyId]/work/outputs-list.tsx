@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DEPARTMENT_SLUGS, type ArtifactReviewStatus, type DepartmentSlug } from "@/contracts/domain";
 import { ArtifactRow } from "@/features/artifact-row";
-import { Page, PageHeader, useCompanyId } from "@/features/page";
+import { useCompanyId } from "@/features/page";
 import { api, errorMessage } from "@/lib/client/api";
 import { useArtifactPages, useDepartments } from "@/lib/client/queries";
 import { Button } from "@/ui/button";
@@ -17,7 +17,8 @@ import { Segmented } from "@/ui/tabs";
 
 type View = "review" | "all";
 
-export function Outputs() {
+/** Work → Outputs: what the departments produced, to accept or send back. */
+export function OutputsList() {
   const companyId = useCompanyId();
   const router = useRouter();
   const pathname = usePathname();
@@ -50,13 +51,12 @@ export function Outputs() {
     if (value) next.set(key, value);
     else next.delete(key);
     next.delete("file");
-    router.replace(`${pathname}${next.size ? `?${next}` : ""}`);
+    router.replace(`${pathname}?${next}`);
   };
 
   return (
-    <Page>
-      <PageHeader title="Outputs" description="What the departments produced. Accept it, or send it back with a note and the same agent revises it." />
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+    <>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <Segmented label="Show" value={view} onChange={(value) => setParam("view", value === "review" ? undefined : value)} options={[{ value: "review", label: "To review" }, { value: "all", label: "All" }]} />
         <Select aria-label="Department" value={department ?? ""} onChange={(event) => setParam("department", event.target.value || undefined)} className="h-8 w-44 text-small">
           <option value="">All departments</option>
@@ -96,6 +96,6 @@ export function Outputs() {
           </Button>
         ) : null}
       </div>
-    </Page>
+    </>
   );
 }

@@ -136,7 +136,7 @@ agents) · `plan` (Chief of Staff planning) · `plan_node` (a plan step) · `rev
 | `GET /api/orgs/:orgId/conversations` | R | — | `Thread[]` |
 | `POST /api/orgs/:orgId/conversations` | W | `createThreadRequest {title?}` | 201 `Thread` |
 | `GET /api/orgs/:orgId/conversations/:threadId/messages` | R | — | `Message[]` |
-| `POST /api/orgs/:orgId/conversations/:threadId/messages` | W · rate `run_start` | `sendMessageRequest {body}`; `/run <department> <instruction>` and `/goal <outcome>` start work | SSE `ConversationStreamMessage` (§4) |
+| `POST /api/orgs/:orgId/conversations/:threadId/messages` | W · rate `run_start` | `sendMessageRequest {body, page?}`; `page = {kind, path, entityId?}` is the screen the founder has open (looked up server-side, company-scoped); `/run <department> <instruction>` and `/goal <outcome>` start work | SSE `ConversationStreamMessage` (§4); `Message.planId` set when `/goal` started a plan |
 
 ### Health and operations
 

@@ -34,6 +34,7 @@ import type {
   guestSignInRequest,
   ListArtifactsQuery,
   ListRunsQuery,
+  PageContext,
   ReviewArtifactRequest,
   setupCompanyRequest,
   StartRunRequest,
@@ -200,12 +201,12 @@ export function createApiClient(options: ClientOptions = {}) {
       create: (orgId: string, title?: string) => post<Thread>(`${org(orgId)}/conversations`, { title }),
       messages: (orgId: string, threadId: string) => get<Message[]>(`${org(orgId)}/conversations/${threadId}/messages`),
       /** POST with a streamed SSE body; calls onMessage for each message until `end`. */
-      send: async (orgId: string, threadId: string, body: string, onMessage: (message: ConversationStreamMessage) => void) => {
+      send: async (orgId: string, threadId: string, body: string, onMessage: (message: ConversationStreamMessage) => void, page?: PageContext) => {
         const res = await doFetch(`${base}${org(orgId)}/conversations/${threadId}/messages`, {
           method: "POST",
           credentials: "same-origin",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ body })
+          body: JSON.stringify({ body, page })
         });
         if (!res.ok || !res.body) {
           const json = (await res.json().catch(() => null)) as ApiErrorBody | null;

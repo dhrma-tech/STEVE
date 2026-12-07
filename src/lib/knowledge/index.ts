@@ -179,7 +179,7 @@ async function syncChat(orgId: string): Promise<number> {
       sourceId: message.id,
       title: `${message.thread.title ?? "Chat"} (${who})`,
       text: message.body,
-      href: message.thread.taskId ? links.task(orgId, message.thread.taskId) : links.cofounder(orgId),
+      href: message.thread.taskId ? links.task(orgId, message.thread.taskId) : links.cofounder(orgId, message.threadId),
       sourceUpdatedAt: message.createdAt
     });
     count += 1;

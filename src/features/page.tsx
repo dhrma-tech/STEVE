@@ -39,9 +39,9 @@ export function Page({ children, width = "wide", className }: { children: React.
   );
 }
 
-export function Section({ title, action, children, className }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+export function Section({ title, action, children, className, id }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string; id?: string }) {
   return (
-    <section className={cn("mt-10", className)} aria-label={title}>
+    <section id={id} className={cn("mt-10 scroll-mt-6", className)} aria-label={title}>
       <div className="mb-2 flex items-baseline justify-between gap-4 border-b border-line pb-2">
         <h2 className="text-micro font-medium uppercase tracking-[0.06em] text-ink-3">{title}</h2>
         {action}

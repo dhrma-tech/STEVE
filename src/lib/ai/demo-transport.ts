@@ -108,7 +108,12 @@ export const defaultBrain: Brain = (req) => {
         text: `# Business plan\n\n${DEMO_MARK}\n\n## Product\n${req.request.slice(0, 600)}\n\n## Customer\nSmall and mid-size teams with the problem above.\n\n## Business model\nMonthly subscription, two plans.\n\n## Go to market\nFounder-led sales and content, then a public launch.\n\n## First 90 days\n1. Ship the MVP to 10 design partners.\n2. Reach 20 paying customers.\n3. Decide on the second channel from the data.`
       };
     }
-    return { text: `${DEMO_MARK}\n\nHere is what I would do next: start a goal for the team, or give a department one clear instruction. I can see the company's runs and outputs once they exist.` };
+    // Cofounder sees the screen the founder has open; the demo says so, so the page context is visible without a key.
+    const screen = /<current_page>\nScreen: ([^\n(]+)/.exec(req.system)?.[1]?.trim();
+    const seeing = screen ? `I can see you are on ${screen}. ` : "";
+    return {
+      text: `${DEMO_MARK}\n\n${seeing}Here is what I would do next: start a goal for the team, or give a department one clear instruction. I can see the company's runs and outputs once they exist.\n\n\`/goal Prepare a launch plan for our first public release\``
+    };
   }
 
   // The Chief of Staff planning a goal: one step per department, design and engineering first.

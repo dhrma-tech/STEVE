@@ -42,7 +42,7 @@ export async function POST(request: Request, context: RouteContext) {
           }
         };
         try {
-          await sendMessage({ orgId, userId: user.id, threadId, body: body.body, emit: send });
+          await sendMessage({ orgId, userId: user.id, threadId, body: body.body, page: body.page, emit: send });
         } catch (error) {
           send({ type: "error", code: (error as { code?: string }).code ?? "INTERNAL", message: error instanceof Error ? error.message : "Failed." });
         }

@@ -2,21 +2,68 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { DEPARTMENT_SLUGS, type DepartmentSlug } from "@/contracts/domain";
 import { Page, PageHeader, useCompanyId } from "@/features/page";
 import { RunRow } from "@/features/run-row";
 import { api, errorMessage } from "@/lib/client/api";
-import { useDepartments, useRunsPages } from "@/lib/client/queries";
+import { useDepartments, useOverview, useRunsPages } from "@/lib/client/queries";
 import { Button } from "@/ui/button";
 import { Empty, ErrorNote } from "@/ui/empty";
 import { Select } from "@/ui/field";
 import { ListSkeleton } from "@/ui/skeleton";
 import { Segmented } from "@/ui/tabs";
+import { OutputsList } from "./outputs-list";
 
+type Tab = "runs" | "outputs";
 type State = "active" | "finished" | "all";
 
+const DESCRIPTIONS: Record<Tab, string> = {
+  runs: "Every run, newest first. Open one to watch it live, stop it or read its trace.",
+  outputs: "What the departments produced. Accept it, or send it back with a note and the same agent revises it."
+};
+
+/** Work: the runs and what they produced, as two tabs of one page. */
 export function Work() {
+  const companyId = useCompanyId();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab: Tab = params.get("tab") === "outputs" ? "outputs" : "runs";
+  const overview = useOverview(companyId);
+  const toReview = overview.data?.counts.artifactsToReview ?? 0;
+
+  // The tab's content fades up as it changes (not on first load; reduced motion skips it).
+  const body = useRef<HTMLDivElement>(null);
+  const previous = useRef(tab);
+  useEffect(() => {
+    if (previous.current === tab) return;
+    previous.current = tab;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    body.current?.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
+  }, [tab]);
+
+  return (
+    <Page>
+      <PageHeader title="Work" description={DESCRIPTIONS[tab]} />
+      <div className="mt-6">
+        <Segmented<Tab>
+          label="Work view"
+          value={tab}
+          onChange={(value) => router.replace(value === "outputs" ? `${pathname}?tab=outputs` : pathname)}
+          options={[
+            { value: "runs", label: "Runs" },
+            { value: "outputs", label: toReview ? `Outputs · ${toReview} to review` : "Outputs" }
+          ]}
+        />
+      </div>
+      <div ref={body}>{tab === "outputs" ? <OutputsList /> : <RunsList />}</div>
+    </Page>
+  );
+}
+
+/** Work → Runs, with state and department filters. Deep links (?session=, ?task=) open the run they name. */
+function RunsList() {
   const companyId = useCompanyId();
   const router = useRouter();
   const pathname = usePathname();
@@ -28,7 +75,6 @@ export function Work() {
   const taskId = params.get("task");
   const departments = useDepartments(companyId);
 
-  // Deep links from notifications name a session or a task: open its run.
   const resolve = useQuery({
     queryKey: ["resolve-run", companyId, sessionId, taskId],
     queryFn: () => api.runs.list(companyId, { sessionId: sessionId ?? undefined, taskId: taskId ?? undefined, limit: 1 }),
@@ -51,18 +97,11 @@ export function Work() {
     router.replace(`${pathname}${next.size ? `?${next}` : ""}`);
   };
 
-  if ((sessionId || taskId) && (resolve.isLoading || resolve.data?.items.length)) {
-    return (
-      <Page>
-        <ListSkeleton rows={4} label="Opening the run" />
-      </Page>
-    );
-  }
+  if ((sessionId || taskId) && (resolve.isLoading || resolve.data?.items.length)) return <ListSkeleton rows={4} label="Opening the run" />;
 
   return (
-    <Page>
-      <PageHeader title="Work" description="Every run, newest first. Open one to watch it live, stop it or read its trace." />
-      <div className="mt-6 flex flex-wrap items-center gap-3">
+    <>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <Segmented
           label="State"
           value={state}
@@ -91,7 +130,7 @@ export function Work() {
         {runs.isLoading ? <ListSkeleton rows={8} label="Loading work" /> : null}
         {runs.data && items.length === 0 ? (
           state === "all" && !department ? (
-            <Empty title="No work yet.">Hand something to a department from Today, or use the search box in the sidebar.</Empty>
+            <Empty title="No work yet.">Hand something to a department from Home, or ask your cofounder.</Empty>
           ) : (
             <Empty title="Nothing matches.">
               <button className="text-accent-strong underline underline-offset-2" onClick={() => router.replace(pathname)}>
@@ -115,6 +154,6 @@ export function Work() {
           </div>
         ) : null}
       </div>
-    </Page>
+    </>
   );
 }
