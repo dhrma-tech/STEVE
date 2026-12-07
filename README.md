@@ -56,6 +56,8 @@ pnpm typecheck
 pnpm lint                    # zero warnings
 pnpm test                    # Vitest: engine, policy, routes (auth / tenant / junk input), end-to-end API flow
 pnpm build                   # needs no database
+pnpm verify                  # typecheck + lint + test in one go
+pnpm eval                    # agent evals (src/lib/agents/evals)
 
 # Browser end to end (Playwright + axe), against a running app on a seeded database:
 pnpm db:migrate && pnpm db:seed && pnpm demo
